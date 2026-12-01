@@ -1,26 +1,171 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+body {
+  background: #faf9f5;
+  color: #202b25;
+  font-family: Arial, sans-serif;
 }
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+button:enabled {
+  cursor: pointer;
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:focus-visible {
+  outline: 3px solid #18674a;
+  outline-offset: 4px;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  padding-bottom: 6rem;
+}
+.main-nav,
+.panel {
+  margin-inline: auto;
+  padding: 1rem 1.25rem;
+}
+.main-nav {
+  max-width: 64rem;
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  color: #14583f;
+  font-weight: 650;
+}
+.main-nav a:first-child {
+  margin-right: auto;
+}
+.panel {
+  max-width: 38rem;
+  margin-block: 1rem;
+  background: white;
+  border: 1px solid #e4e3db;
+  border-radius: 1.25rem;
+}
+.panel h1 {
+  font-size: clamp(1.65rem, 4vw, 2.3rem);
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  margin: 0.5rem 0;
+}
+.panel h2 {
+  margin: 1rem 0 0.5rem;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.panel p {
+  margin-block: 0.45rem;
+  overflow-wrap: anywhere;
+}
+.panel label {
+  display: grid;
+  gap: 0.35rem;
+  margin-block: 0.85rem;
+  font-weight: 600;
+}
+.panel input,
+.panel select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #abaea6;
+  border-radius: 0.65rem;
+  padding: 0.7rem;
+  background: white;
+  font-weight: 400;
+}
+.panel fieldset {
+  min-width: 0;
+}
+.primary,
+.secondary,
+.cart-bar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.8rem;
+  padding: 0.8rem 1rem;
+  font-weight: 700;
+}
+.primary,
+.cart-bar {
+  background: #075537;
+  color: white;
+}
+.primary {
+  display: flex;
+  width: 100%;
+  margin-block: 0.8rem;
+}
+.secondary {
+  border: 1px solid #176348;
+  color: #16593e;
+}
+.text-link {
+  display: inline-block;
+  color: #155b41;
+  text-decoration: underline;
+  padding: 0.5rem 0.25rem;
+}
+.panel button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.panel details {
+  padding: 0.75rem 0;
+  border-top: 1px solid #ddd;
+}
+.panel summary {
+  cursor: pointer;
+}
+.cart-bar {
+  position: fixed;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(32rem, 92vw);
+  justify-content: space-between;
+  box-shadow: 0 6px 24px #00251938;
+  z-index: 5;
+}
+.cart-notice {
+  position: fixed;
+  bottom: 5rem;
+  left: 5%;
+  background: white;
+  padding: 0.7rem;
+  z-index: 6;
+}
+.line,
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid #e7e8df;
+}
+.line {
+  flex-wrap: wrap;
+}
+.controls {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.controls button {
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  background: #f1f5ee;
+  border-radius: 0.5rem;
+}
+.total {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.pay-info {
+  background: #eef6ed;
+  border-radius: 0.8rem;
+  padding: 0.5rem 1rem;
+  margin-top: 1rem;
+}
+.muted {
+  color: #536156;
+  font-size: 0.9rem;
 }

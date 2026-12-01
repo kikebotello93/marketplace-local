@@ -1,69 +1,65 @@
-import Image from "next/image";
+import { Suspense } from "react";
+import Link from "next/link";
+import { ArrowUpRight, Bike, Clock3, Store } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { pesos } from "@/lib/catalog";
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="mx-auto max-w-5xl px-5 py-8 sm:py-14">
+      <header className="mb-8 rounded-3xl bg-emerald-950 p-7 text-white sm:p-12">
+        <div className="flex items-center gap-2 font-bold">
+          <Store /> Mercado Local
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+        <h1 className="mt-8 text-4xl font-bold tracking-tight sm:text-6xl">
+          Tiendas de tu barrio
+        </h1>
+        <p className="mt-3 text-emerald-100">
+          Elige una tienda para ver su catálogo y pedir a domicilio.
+        </p>
+      </header>
+      <Suspense fallback={<p role="status">Cargando tiendas…</p>}>
+        <StoreList />
+      </Suspense>
+    </main>
+  );
+}
+
+async function StoreList() {
+  const db = await createClient();
+  const { data, error } = await db
+    .from("stores")
+    .select("id,name,description,delivery_fee_cop,estimated_delivery_minutes")
+    .eq("is_active", true)
+    .order("name");
+  return error ? (
+    <p role="alert">
+      No pudimos cargar las tiendas. Recarga la página para reintentar.
+    </p>
+  ) : !data?.length ? (
+    <p>Aún no hay tiendas activas.</p>
+  ) : (
+    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {data.map((s) => (
+        <li key={s.id}>
+          <Link
+            href={`/store/${s.id}`}
+            className="block h-full rounded-2xl border border-stone-200 bg-white p-5 hover:border-emerald-600"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+            <ArrowUpRight aria-hidden className="ml-auto text-emerald-700" />
+            <h2 className="mt-3 text-xl font-bold">{s.name}</h2>
+            <p className="my-2 text-stone-600">{s.description}</p>
+            <div className="mt-5 flex flex-wrap gap-4 text-sm">
+              <span className="flex items-center gap-1">
+                <Clock3 size={16} /> {s.estimated_delivery_minutes} min
+              </span>
+              <span className="flex items-center gap-1">
+                <Bike size={16} /> Envío {pesos(s.delivery_fee_cop)}
+              </span>
+            </div>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
