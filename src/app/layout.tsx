@@ -16,6 +16,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <Link href="/">Mercado Local</Link>
           <Link href="/profile">Mi cuenta</Link>
           <Link href="/cart">Carrito</Link>
+          <Link href="/orders">Mis pedidos</Link>
         </nav>
         <CartProvider>{children}</CartProvider>
       </body>
