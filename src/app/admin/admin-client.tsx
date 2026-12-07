@@ -2,14 +2,14 @@
 
 import { CircleCheck, MessageSquare, Plus, ShieldCheck, Store, Users } from "lucide-react";
 import { StatusBadge } from "@/components/status-badge";
+import { StoreIdentityEditor, type StoreIdentity } from "@/components/store-identity-editor";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useLiveOrders } from "@/lib/supabase/use-live-orders";
 import { pesos } from "@/lib/catalog";
 
-type StoreRow = {
-  id: string;
+type StoreRow = StoreIdentity & {
   slug: string;
   name: string;
   description: string;
@@ -626,12 +626,15 @@ export default function AdminClient({
                 </button>
               </div>
               {editingStoreId === s.id && (
-                <form className="w-full border-t border-stone-200" onSubmit={(event) => handleSaveStore(event, s)}>
-                  <fieldset disabled={savingStore}>
-                    {storeFields(s)}
-                    <button className="primary !w-auto">Guardar cambios</button>
-                  </fieldset>
-                </form>
+                <div className="w-full border-t border-stone-200">
+                  <form onSubmit={(event) => handleSaveStore(event, s)}>
+                    <fieldset disabled={savingStore}>
+                      {storeFields(s)}
+                      <button className="primary !w-auto">Guardar cambios</button>
+                    </fieldset>
+                  </form>
+                  <StoreIdentityEditor store={s} />
+                </div>
               )}
             </div>
           ))}

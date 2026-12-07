@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import StoreAdminClient from "./store-admin-client";
+import StoreAdminClient, { type StoreInfo } from "./store-admin-client";
 
 export default async function StoreAdminPage() {
   const db = await createClient();
@@ -35,23 +35,23 @@ export default async function StoreAdminPage() {
   }
 
   // Cargar tiendas asignadas al admin (o todas si es super_admin)
-  let stores: { id: string; name: string; slug: string; is_active: boolean }[] = [];
+  let stores: StoreInfo[] = [];
 
   if (profile.role === "super_admin") {
     const { data } = await db
       .from("stores")
-      .select("id, name, slug, is_active")
+      .select("id, name, slug, is_active, logo_path, banner_path")
       .order("name");
     stores = data ?? [];
   } else {
     const { data: memberships } = await db
       .from("store_admins")
-      .select("store_id, stores(id, name, slug, is_active)")
+      .select("store_id, stores(id, name, slug, is_active, logo_path, banner_path)")
       .eq("user_id", user.id);
 
     stores = (memberships ?? [])
       .map((m) => (Array.isArray(m.stores) ? m.stores[0] : m.stores))
-      .filter((s): s is { id: string; name: string; slug: string; is_active: boolean } => Boolean(s));
+      .filter((s): s is StoreInfo => Boolean(s));
   }
 
   if (!stores.length) {

@@ -1,73 +1,54 @@
-import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Bike, CircleCheck, Clock3, MessageCircle, Store } from "lucide-react";
+import { Store } from "lucide-react";
+import { Suspense } from "react";
+import { StoreDirectory } from "@/components/store-directory";
 import { createClient } from "@/lib/supabase/server";
-import { pesos } from "@/lib/catalog";
 
 export default function Home() {
+  const year = new Intl.DateTimeFormat("es-CO", {
+    year: "numeric",
+    timeZone: "America/Bogota",
+  }).format(new Date());
+
   return (
-    <main className="mx-auto max-w-5xl px-5 py-8 sm:py-14">
-      <header className="market-hero relative mb-8 overflow-hidden p-7 sm:p-12">
-        <Store aria-hidden className="pointer-events-none absolute -right-7 -bottom-14 size-56 rotate-[-12deg] text-white/10 sm:right-4 sm:size-72" />
-        <h1 className="relative max-w-xl text-4xl font-bold tracking-tight sm:text-6xl">
-          Tiendas de tu barrio
-        </h1>
-        <p className="relative mt-4 max-w-md text-emerald-100 sm:text-lg">
-          Elige una tienda para ver su catálogo y pedir a domicilio.
-        </p>
-      </header>
+    <main className="mx-auto max-w-5xl px-5 pt-8 pb-28 sm:pt-14">
       <Suspense fallback={<p role="status">Cargando tiendas…</p>}>
-        <StoreList />
+        <Stores />
       </Suspense>
+      <footer className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-stone-200 pt-6 text-sm">
+        <p className="flex items-center gap-2 font-semibold text-emerald-950">
+          <Store size={18} aria-hidden /> Mercado Local <span className="font-normal text-stone-600">© {year}</span>
+        </p>
+        <nav aria-label="Enlaces rápidos" className="flex flex-wrap gap-x-4 gap-y-2 text-emerald-900">
+          <a className="hover:underline" href="#tiendas">Tiendas</a>
+          <Link className="hover:underline" href="/cart">Carrito</Link>
+          <Link className="hover:underline" href="/profile">Mi cuenta</Link>
+        </nav>
+      </footer>
     </main>
   );
 }
 
-async function StoreList() {
+async function Stores() {
   const db = await createClient();
-  const { data, error } = await db
-    .from("stores")
-    .select("id,name,description,delivery_fee_cop,estimated_delivery_minutes,whatsapp_phone")
+  const { data, error } = await db.from("stores")
+    .select("id,name,description,delivery_fee_cop,estimated_delivery_minutes,whatsapp_phone,logo_path,banner_path,products(id,name,description,category,image_path)")
     .eq("is_active", true)
-    .order("name");
-  return error ? (
-    <p role="alert">
-      No pudimos cargar las tiendas. Recarga la página para reintentar.
-    </p>
-  ) : !data?.length ? (
-    <p>Aún no hay tiendas activas.</p>
-  ) : (
-    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {data.map((s) => {
-        const phone = s.whatsapp_phone?.replace(/[\s()+.-]/g, "");
-        return (
-          <li key={s.id} className="market-card flex flex-col p-5 transition-colors hover:border-emerald-400">
-            <div className="flex items-start justify-between gap-2">
-              <span className="grid size-11 place-items-center rounded-xl bg-emerald-100 text-emerald-900">
-                <Store size={22} aria-hidden />
-              </span>
-              <span className="status-badge status-green"><CircleCheck size={14} aria-hidden /> Abierta</span>
-            </div>
-            <h2 className="mt-4 text-xl font-bold tracking-tight text-emerald-950">{s.name}</h2>
-            <p className="mt-1 mb-4 text-sm leading-relaxed text-stone-600">{s.description}</p>
-            <div className="mt-auto flex flex-wrap gap-2">
-              <span className="status-badge status-neutral"><Clock3 size={15} aria-hidden /> {s.estimated_delivery_minutes} min</span>
-              <span className="status-badge status-amber"><Bike size={15} aria-hidden /> Envío {pesos(s.delivery_fee_cop)}</span>
-            </div>
-            <div className="mt-4 flex flex-wrap gap-2 border-t border-stone-100 pt-4">
-              <Link href={`/store/${s.id}`} className="primary !my-0 !w-auto !px-3 !py-2 text-sm" aria-label={`Ver catálogo de ${s.name}`}>
-                Ver catálogo <ArrowUpRight size={16} aria-hidden />
-              </Link>
-              {phone && /^[1-9]\d{6,14}$/.test(phone) && (
-                <a href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer"
-                  className="secondary !px-3 !py-2 text-sm" aria-label={`WhatsApp de ${s.name}`}>
-                  <MessageCircle size={16} aria-hidden /> WhatsApp
-                </a>
-              )}
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-  );
+    .eq("products.is_active", true)
+    .order("name")
+    .order("name", { referencedTable: "products" });
+
+  const bucket = db.storage.from("product-images");
+  const publicUrl = (path: string | null) => path ? bucket.getPublicUrl(path).data.publicUrl : null;
+  const stores = (data ?? []).map(({ logo_path, banner_path, products, ...store }) => {
+    const fallback = products.find((product) => product.image_path)?.image_path ?? null;
+    return {
+      ...store,
+      logoUrl: publicUrl(logo_path ?? fallback),
+      bannerUrl: publicUrl(banner_path ?? fallback),
+      products: products.map(({ id, name, description, category }) => ({ id, name, description, category })),
+    };
+  });
+
+  return <StoreDirectory stores={stores} loadFailed={!!error} />;
 }

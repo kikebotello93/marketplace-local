@@ -1,13 +1,15 @@
 "use client";
 
-import { CircleCheck, Package, Plus, Store, Trash2, Truck, Volume2, VolumeX } from "lucide-react";
+import { CircleCheck, ImagePlus, Package, Plus, Store, Trash2, Truck, Volume2, VolumeX } from "lucide-react";
+import { StoreIdentityEditor, type StoreIdentity } from "@/components/store-identity-editor";
 import { StatusBadge } from "@/components/status-badge";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { pesos } from "@/lib/catalog";
+import { catalogImageAccept, catalogImageFormat } from "@/lib/catalog-image";
 
-type StoreInfo = { id: string; name: string; slug: string; is_active: boolean };
+export type StoreInfo = StoreIdentity & { name: string; slug: string; is_active: boolean };
 type OrderItem = { id: string; product_name: string; quantity: number; unit_price_cop: number };
 type OrderRow = {
   id: string;
@@ -37,22 +39,10 @@ type ProductRow = {
   is_active: boolean;
   image_path: string | null;
 };
-const productImageTypes = {
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  png: "image/png",
-  webp: "image/webp",
-} as const;
-const productImageAccept = ".jpg,.jpeg,.png,.webp";
 const productColumns = "id, store_id, name, category, price_cop, stock_qty, is_active, image_path";
 
 function productImageUpload(storeId: string, photo: File) {
-  const extensionStart = photo.name.lastIndexOf(".");
-  const extension = photo.name.slice(extensionStart + 1).toLowerCase();
-  const contentType = productImageTypes[extension as keyof typeof productImageTypes];
-  if (extensionStart < 0 || !Object.hasOwn(productImageTypes, extension) || (photo.type && photo.type !== contentType)) {
-    throw new Error("Selecciona una imagen JPG, PNG o WebP.");
-  }
+  const { extensionStart, extension, contentType } = catalogImageFormat(photo);
   const baseName = photo.name.slice(0, extensionStart)
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 100) || "foto";
@@ -93,7 +83,7 @@ export default function StoreAdminClient({
   const db = createClient();
   const router = useRouter();
   const [selectedStore, setSelectedStore] = useState(stores[0].id);
-  const [tab, setTab] = useState<"orders" | "products">("orders");
+  const [tab, setTab] = useState<"orders" | "products" | "identity">("orders");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [liveNoticeStore, setLiveNoticeStore] = useState<string | null>(null);
@@ -106,7 +96,7 @@ export default function StoreAdminClient({
     productId?: string;
   } | null>(null);
 
-  const storeName = stores.find((store) => store.id === selectedStore)?.name;
+  const currentStore = stores.find((store) => store.id === selectedStore);
   const storeOrders = initialOrders.filter((o) => o.store_id === selectedStore);
   const storeProducts = productsState.filter((p) => p.store_id === selectedStore);
   const availableDrivers = driversByStore[selectedStore] ?? [];
@@ -381,7 +371,7 @@ export default function StoreAdminClient({
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200 pb-4">
           <div>
             <p className="muted uppercase tracking-wide text-xs">Panel Operativo de Tienda</p>
-            <h1 className="heading-icon !my-1"><Store aria-hidden /> {storeName}</h1>
+            <h1 className="heading-icon !my-1"><Store aria-hidden /> {currentStore?.name}</h1>
           </div>
 
           {stores.length > 1 && (
@@ -418,6 +408,10 @@ export default function StoreAdminClient({
             className={tab === "products" ? "primary !my-0 !w-auto" : "secondary"}
           >
             <Package size={17} aria-hidden /> Catálogo y Stock ({storeProducts.length})
+          </button>
+          <button type="button" onClick={() => setTab("identity")}
+            className={tab === "identity" ? "primary !my-0 !w-auto" : "secondary"}>
+            <ImagePlus size={17} aria-hidden /> Identidad visual
           </button>
           <button type="button" className="secondary text-sm" aria-pressed={soundEnabled}
             onClick={toggleOrderSound}>
@@ -609,13 +603,15 @@ export default function StoreAdminClient({
               })
             )}
           </div>
+        ) : tab === "identity" ? (
+          currentStore && <StoreIdentityEditor key={currentStore.id} store={currentStore} />
         ) : (
           <div className="mt-6 space-y-3">
             <section className="market-card !border-emerald-200 p-4 sm:p-5" aria-labelledby="new-product-heading">
               <h2 id="new-product-heading" className="heading-icon !mt-0 text-emerald-950">
                 <Plus aria-hidden /> Nuevo producto
               </h2>
-              <p className="muted">Agregar a {storeName}</p>
+              <p className="muted">Agregar a {currentStore?.name}</p>
               <form key={selectedStore} onSubmit={handleCatalogSubmit}>
                 <fieldset disabled={catalogOperation !== null}>
                   <div className="grid gap-x-4 sm:grid-cols-2">
@@ -634,7 +630,7 @@ export default function StoreAdminClient({
                     Descripción
                     <textarea name="description" rows={2} className="rounded-xl border border-stone-400 p-3" />
                   </label>
-                  <label>Foto (JPG, PNG o WebP)<input name="image" type="file" accept={productImageAccept} /></label>
+                  <label>Foto (JPG, PNG o WebP)<input name="image" type="file" accept={catalogImageAccept} /></label>
                   <button className="primary !w-auto">
                     <Plus size={16} aria-hidden /> {catalogOperation?.kind === "create" ? "Guardando..." : "Crear producto"}
                   </button>
@@ -734,7 +730,7 @@ export default function StoreAdminClient({
                     <fieldset disabled={catalogOperation !== null}>
                       <label>
                         {prod.image_path ? "Cambiar foto" : "Subir foto"} (JPG, PNG o WebP)
-                        <input name="image" type="file" accept={productImageAccept} required />
+                        <input name="image" type="file" accept={catalogImageAccept} required />
                       </label>
                       <div className="flex flex-wrap items-center gap-2">
                         <button className="secondary !py-2 text-sm">

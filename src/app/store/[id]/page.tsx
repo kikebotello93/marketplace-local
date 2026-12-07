@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Bike, Clock3, Store } from "lucide-react";
@@ -30,7 +31,7 @@ async function StoreDetail({ params }: StorePageProps) {
   const db = await createClient();
   const { data: store, error } = await db
     .from("stores")
-    .select("id,name,description,delivery_fee_cop,estimated_delivery_minutes")
+    .select("id,name,description,delivery_fee_cop,estimated_delivery_minutes,logo_path,banner_path")
     .eq("id", id)
     .eq("is_active", true)
     .maybeSingle();
@@ -43,13 +44,26 @@ async function StoreDetail({ params }: StorePageProps) {
     .eq("is_active", true)
     .order("category")
     .order("name");
+  const bucket = db.storage.from("product-images");
   return (
     <>
-      <header className="market-hero my-6 p-7 sm:p-9">
-        <h1 className="flex items-center gap-3 text-3xl font-bold tracking-tight sm:text-5xl">
-          <Store className="size-7 shrink-0 text-emerald-200 sm:size-9" aria-hidden />
-          {store.name}
-        </h1>
+      <header className="market-hero relative isolate my-6 overflow-hidden p-7 sm:p-9">
+        {store.banner_path && (
+          <>
+            <Image src={bucket.getPublicUrl(store.banner_path).data.publicUrl} alt="" fill unoptimized
+              sizes="(min-width: 896px) 856px, 100vw" className="-z-20 object-cover" />
+            <div aria-hidden className="absolute inset-0 -z-10 bg-emerald-950/80" />
+          </>
+        )}
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl border-2 border-white/80 bg-emerald-900 text-emerald-100 shadow-md">
+            {store.logo_path ? (
+              <Image src={bucket.getPublicUrl(store.logo_path).data.publicUrl} alt="" fill unoptimized
+                sizes="64px" className="object-cover" />
+            ) : <Store size={28} aria-hidden />}
+          </span>
+          <h1 className="min-w-0 text-3xl font-bold tracking-tight wrap-anywhere sm:text-5xl">{store.name}</h1>
+        </div>
         <p className="my-3 text-emerald-100">{store.description}</p>
         <div className="flex flex-wrap gap-2">
           <span className="status-badge status-green"><Clock3 size={15} aria-hidden /> {store.estimated_delivery_minutes} min</span>
@@ -67,7 +81,7 @@ async function StoreDetail({ params }: StorePageProps) {
           products={products.data.map((p) => ({
             ...p,
             imageUrl: p.image_path
-              ? db.storage.from("product-images").getPublicUrl(p.image_path)
+              ? bucket.getPublicUrl(p.image_path)
                   .data.publicUrl
               : null,
           }))}
