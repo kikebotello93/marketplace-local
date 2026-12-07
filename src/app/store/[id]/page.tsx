@@ -45,15 +45,18 @@ async function StoreDetail({ params }: StorePageProps) {
     .order("category")
     .order("name");
   const bucket = db.storage.from("product-images");
+  const bannerUrl = store.banner_path ? bucket.getPublicUrl(store.banner_path).data.publicUrl : null;
   return (
     <>
       <header id={`store-banner-${store.id}`} className="market-hero relative isolate my-6 overflow-hidden p-7 sm:p-9">
-        {store.banner_path && (
-          <>
-            <Image src={bucket.getPublicUrl(store.banner_path).data.publicUrl} alt="" fill unoptimized
-              sizes="(min-width: 896px) 856px, 100vw" className="-z-20 object-cover" />
-            <div aria-hidden className="absolute inset-0 -z-10 bg-emerald-950/80" />
-          </>
+        {bannerUrl && (
+          <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+            <Image src={bannerUrl} alt="" fill unoptimized
+              sizes="(min-width: 896px) 856px, 100vw" className="scale-110 object-cover blur-2xl brightness-50" />
+            <Image src={bannerUrl} alt="" fill unoptimized
+              sizes="(min-width: 896px) 856px, 100vw" className="object-contain opacity-90" />
+            <div className="absolute inset-0 bg-black/40 bg-linear-to-r from-black/75 via-black/45 to-black/25" />
+          </div>
         )}
         <div className="flex flex-wrap items-center gap-4">
           <span className="relative grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl border-2 border-white/80 bg-emerald-900 text-emerald-100 shadow-md">

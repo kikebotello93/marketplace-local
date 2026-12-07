@@ -70,13 +70,17 @@ export function StoreDirectory({ stores, loadFailed }: { stores: DirectoryStore[
                     className="group flex flex-1 cursor-pointer flex-col rounded-t-2xl focus-visible:!-outline-offset-4">
                     <div className="relative h-36 rounded-t-2xl bg-linear-to-br from-emerald-950 via-emerald-800 to-emerald-600">
                       {s.bannerUrl && (
-                        <div className="absolute inset-0 overflow-hidden rounded-t-2xl">
-                          <Image src={s.bannerUrl} alt="" fill unoptimized sizes="(min-width: 1024px) 320px, (min-width: 640px) 50vw, 100vw"
-                            className="h-36 w-full object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.02]" />
+                        <div className="relative h-36 w-full overflow-hidden rounded-t-2xl">
+                          <Image src={s.bannerUrl} alt="" aria-hidden fill unoptimized
+                            sizes="(min-width: 1024px) 320px, (min-width: 640px) 50vw, 100vw"
+                            className="scale-110 object-cover blur-xl brightness-75 motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.14]" />
+                          <Image src={s.bannerUrl} alt={s.name} fill unoptimized
+                            sizes="(min-width: 1024px) 320px, (min-width: 640px) 50vw, 100vw"
+                            className="z-10 object-contain" />
                         </div>
                       )}
-                      <span className="status-badge status-green absolute top-3 right-3"><CircleCheck size={14} aria-hidden /> Abierta</span>
-                      <span className="absolute bottom-0 left-5 grid h-14 w-14 translate-y-1/3 place-items-center overflow-hidden rounded-2xl border-2 border-white bg-emerald-900 text-white shadow-md">
+                      <span className="status-badge status-green absolute top-3 right-3 z-20"><CircleCheck size={14} aria-hidden /> Abierta</span>
+                      <span className="absolute bottom-0 left-5 z-20 grid h-14 w-14 translate-y-1/3 place-items-center overflow-hidden rounded-2xl border-2 border-white bg-emerald-900 text-white shadow-md">
                         {s.logoUrl ? <Image src={s.logoUrl} alt="" fill unoptimized sizes="56px" className="object-cover" /> : <Store size={23} aria-hidden />}
                       </span>
                     </div>
