@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Store } from "lucide-react";
 import { Suspense } from "react";
-import { StoreDirectory } from "@/components/store-directory";
+import { StoreDirectory, type FeaturedProduct } from "@/components/store-directory";
 import { createClient } from "@/lib/supabase/server";
 
 export default function Home() {
@@ -50,5 +50,32 @@ async function Stores() {
     };
   });
 
-  return <StoreDirectory stores={stores} loadFailed={!!error} />;
+  const featured: FeaturedProduct[] = [];
+  const candidates = (data ?? []).flatMap((store) => store.products
+    .filter((product) => product.image_path)
+    .map((product) => ({ ...product, storeId: store.id, storeName: store.name })))
+    .slice(0, 8);
+
+  if (candidates.length) {
+    const { data: inventory } = await db.from("products")
+      .select("id,price_cop,stock_qty")
+      .in("id", candidates.map(({ id }) => id))
+      .eq("is_active", true);
+    const byId = new Map(inventory?.map((product) => [product.id, product]));
+    for (const candidate of candidates) {
+      const product = byId.get(candidate.id);
+      const imageUrl = publicUrl(candidate.image_path);
+      if (product && imageUrl) {
+        featured.push({
+          ...product,
+          imageUrl,
+          name: candidate.name,
+          storeId: candidate.storeId,
+          storeName: candidate.storeName,
+        });
+      }
+    }
+  }
+
+  return <StoreDirectory stores={stores} featured={featured} loadFailed={!!error} />;
 }
