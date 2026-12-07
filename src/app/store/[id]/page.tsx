@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Bike, Clock3, Store } from "lucide-react";
+import { Bike, Clock3, Store } from "lucide-react";
+import { StoresBackLink } from "@/components/stores-back-link";
 import { createClient } from "@/lib/supabase/server";
 import { pesos } from "@/lib/catalog";
 import Catalog from "@/components/catalog";
@@ -12,12 +12,7 @@ type StorePageProps = { params: Promise<{ id: string }> };
 export default function StorePage({ params }: StorePageProps) {
   return (
     <main className="mx-auto max-w-4xl overflow-x-clip px-5 py-8">
-      <Link
-        href="/"
-        className="inline-flex items-center gap-2 text-emerald-800"
-      >
-        <ArrowLeft size={18} /> Todas las tiendas
-      </Link>
+      <StoresBackLink />
       <Suspense fallback={<p role="status">Cargando catálogo…</p>}>
         <StoreDetail params={params} />
       </Suspense>

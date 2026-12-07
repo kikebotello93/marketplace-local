@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
-import { Apple, ArrowLeft, Coffee, Minus, Package, Plus, Sandwich, Search, ShoppingBasket } from "lucide-react";
+import { Apple, Coffee, Minus, Package, Plus, Sandwich, Search, ShoppingBasket } from "lucide-react";
 import { useCart } from "@/components/cart-context";
+import { StoresBackLink } from "@/components/stores-back-link";
 import { pesos, type Product } from "@/lib/catalog";
 
 function categoryIcon(category: string) {
@@ -134,10 +134,7 @@ export default function Catalog({
         className="sticky z-30 bg-white/95 backdrop-blur">
         {showCompactHeader && (
           <div className="flex h-11 items-center gap-3 border-b border-stone-100 px-2 text-emerald-950">
-            <Link href="/" aria-label="Volver a todas las tiendas"
-              className="grid size-9 shrink-0 place-items-center rounded-lg hover:bg-emerald-50">
-              <ArrowLeft size={18} aria-hidden />
-            </Link>
+            <StoresBackLink />
             <p className="truncate font-bold">{storeName}</p>
           </div>
         )}

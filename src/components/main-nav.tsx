@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Package, ShieldCheck, ShoppingBag, Store, Truck, User } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { StoresNavLink } from "./stores-nav-link";
 
 export async function MainNav() {
   const db = await createClient();
@@ -28,6 +29,7 @@ export async function MainNav() {
           Mercado Local
         </Link>
         <div className="nav-links">
+          <StoresNavLink />
           {user && <Link href="/orders"><Package size={17} aria-hidden /> Mis pedidos</Link>}
 
           {(role === "store_admin" || role === "super_admin") && (
