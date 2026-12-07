@@ -7,7 +7,7 @@ export type Product = {
   id: string;
   name: string;
   description: string;
-  category: string;
+  category: string | null;
   price_cop: number;
   stock_qty: number;
   imageUrl: string | null;

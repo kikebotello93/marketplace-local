@@ -11,7 +11,7 @@ type StorePageProps = { params: Promise<{ id: string }> };
 
 export default function StorePage({ params }: StorePageProps) {
   return (
-    <main className="mx-auto max-w-4xl px-5 py-8">
+    <main className="mx-auto max-w-4xl overflow-x-clip px-5 py-8">
       <Link
         href="/"
         className="inline-flex items-center gap-2 text-emerald-800"
@@ -47,7 +47,7 @@ async function StoreDetail({ params }: StorePageProps) {
   const bucket = db.storage.from("product-images");
   return (
     <>
-      <header className="market-hero relative isolate my-6 overflow-hidden p-7 sm:p-9">
+      <header id={`store-banner-${store.id}`} className="market-hero relative isolate my-6 overflow-hidden p-7 sm:p-9">
         {store.banner_path && (
           <>
             <Image src={bucket.getPublicUrl(store.banner_path).data.publicUrl} alt="" fill unoptimized
@@ -78,6 +78,7 @@ async function StoreDetail({ params }: StorePageProps) {
         <Catalog
           key={store.id}
           storeId={store.id}
+          storeName={store.name}
           products={products.data.map((p) => ({
             ...p,
             imageUrl: p.image_path

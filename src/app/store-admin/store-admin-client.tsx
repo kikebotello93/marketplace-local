@@ -33,13 +33,34 @@ type ProductRow = {
   id: string;
   store_id: string;
   name: string;
-  category: string;
+  category: string | null;
   price_cop: number;
   stock_qty: number;
   is_active: boolean;
   image_path: string | null;
 };
 const productColumns = "id, store_id, name, category, price_cop, stock_qty, is_active, image_path";
+const categoryOptionsId = "store-product-categories";
+
+function categoryKey(value: string) {
+  return value.trim().replace(/\s+/g, " ").toLocaleLowerCase("es");
+}
+
+function storeCategoryOptions(products: ProductRow[]) {
+  const options = new Map<string, string>();
+  for (const { category } of products) {
+    const label = category?.trim();
+    if (!label) continue;
+    const key = categoryKey(label);
+    if (!options.has(key)) options.set(key, label);
+  }
+  return options;
+}
+
+function categoryForSave(value: string | null, options: Map<string, string>) {
+  const label = value?.trim();
+  return label ? options.get(categoryKey(label)) ?? label : null;
+}
 
 function productImageUpload(storeId: string, photo: File) {
   const { extensionStart, extension, contentType } = catalogImageFormat(photo);
@@ -91,6 +112,7 @@ export default function StoreAdminClient({
   const audioRef = useRef<AudioContext | null>(null);
   const [selectedDrivers, setSelectedDrivers] = useState<Record<string, string>>({});
   const [productsState, setProductsState] = useState<ProductRow[]>(initialProducts);
+  const [categoryDrafts, setCategoryDrafts] = useState<Record<string, string>>({});
   const [catalogOperation, setCatalogOperation] = useState<{
     kind: "create" | "photo" | "save" | "delete";
     productId?: string;
@@ -99,6 +121,7 @@ export default function StoreAdminClient({
   const currentStore = stores.find((store) => store.id === selectedStore);
   const storeOrders = initialOrders.filter((o) => o.store_id === selectedStore);
   const storeProducts = productsState.filter((p) => p.store_id === selectedStore);
+  const categoryOptions = storeCategoryOptions(storeProducts);
   const availableDrivers = driversByStore[selectedStore] ?? [];
 
   useEffect(() => {
@@ -222,22 +245,32 @@ export default function StoreAdminClient({
 
   async function handleSaveProduct(product: ProductRow) {
     if (catalogOperation) return;
+    const category = categoryForSave(categoryDrafts[product.id] ?? product.category, categoryOptions);
     setCatalogOperation({ kind: "save", productId: product.id });
     setFeedback(null);
-    const { error } = await db
+    const { data, error } = await db
       .from("products")
       .update({
+        category,
         price_cop: Number(product.price_cop),
         stock_qty: Number(product.stock_qty),
         is_active: product.is_active,
       })
-      .eq("id", product.id);
+      .eq("id", product.id)
+      .select("category")
+      .maybeSingle();
     setCatalogOperation(null);
 
-    if (error) {
-      setFeedback({ type: "err", text: error.message });
+    if (error || !data) {
+      setFeedback({ type: "err", text: error?.message ?? "No se pudo actualizar el producto." });
       return;
     }
+    setProductsState((prev) => prev.map((item) => item.id === product.id ? { ...item, category: data.category } : item));
+    setCategoryDrafts((prev) => {
+      const next = { ...prev };
+      delete next[product.id];
+      return next;
+    });
     setFeedback({ type: "ok", text: `Producto "${product.name}" actualizado.` });
     router.refresh();
   }
@@ -303,16 +336,16 @@ export default function StoreAdminClient({
     const fields = new FormData(form);
     const value = (key: string) => String(fields.get(key) ?? "").trim();
     const name = value("name");
-    const category = value("category");
+    const category = categoryForSave(value("category"), categoryOptions);
     const photo = fields.get("image");
     const hasPhoto = photo instanceof File && photo.name !== "";
     const storeId = product?.store_id ?? selectedStore;
 
     setFeedback(null);
-    if ((!product && (!name || !category)) || (product && !hasPhoto)) {
+    if ((!product && !name) || (product && !hasPhoto)) {
       setFeedback({
         type: "err",
-        text: product ? "Selecciona una foto." : "Escribe el nombre y la categoría del producto.",
+        text: product ? "Selecciona una foto." : "Escribe el nombre del producto.",
       });
       return;
     }
@@ -353,7 +386,7 @@ export default function StoreAdminClient({
       setProductsState((prev) => product
         ? prev.map((item) => item.id === product.id ? { ...item, image_path: data.image_path } : item)
         : [...prev, data].sort((a, b) =>
-          a.category.localeCompare(b.category, "es") || a.name.localeCompare(b.name, "es"),
+          (a.category ?? "").localeCompare(b.category ?? "", "es") || a.name.localeCompare(b.name, "es"),
         ));
       form.reset();
       setFeedback({ type: "ok", text: product ? "Foto actualizada." : `Producto «${data.name}» creado.` });
@@ -607,6 +640,11 @@ export default function StoreAdminClient({
           currentStore && <StoreIdentityEditor key={currentStore.id} store={currentStore} />
         ) : (
           <div className="mt-6 space-y-3">
+            <datalist id={categoryOptionsId}>
+              {[...categoryOptions.values()].sort((a, b) => a.localeCompare(b, "es")).map((category) => (
+                <option key={category} value={category} />
+              ))}
+            </datalist>
             <section className="market-card !border-emerald-200 p-4 sm:p-5" aria-labelledby="new-product-heading">
               <h2 id="new-product-heading" className="heading-icon !mt-0 text-emerald-950">
                 <Plus aria-hidden /> Nuevo producto
@@ -616,7 +654,7 @@ export default function StoreAdminClient({
                 <fieldset disabled={catalogOperation !== null}>
                   <div className="grid gap-x-4 sm:grid-cols-2">
                     <label>Nombre<input name="name" required /></label>
-                    <label>Categoría<input name="category" required /></label>
+                    <label>Categoría<input name="category" list={categoryOptionsId} /></label>
                     <label>
                       Precio (COP)
                       <input name="price_cop" type="number" min={1} max={2147483647} required />
@@ -645,9 +683,23 @@ export default function StoreAdminClient({
                   className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-stone-200 p-3"
                 >
                   <div className="min-w-[12rem] flex-1">
-                    <span className="muted text-xs">{prod.category}</span>
                     <p className="font-bold !my-0">{prod.name}</p>
                   </div>
+
+                  <label className="!my-0 w-36 text-xs">
+                    Categoría
+                    <input
+                      name="category"
+                      list={categoryOptionsId}
+                      disabled={catalogOperation !== null}
+                      value={categoryDrafts[prod.id] ?? prod.category ?? ""}
+                      onChange={(event) => {
+                        const value = event.currentTarget.value;
+                        setCategoryDrafts((prev) => ({ ...prev, [prod.id]: value }));
+                      }}
+                      className="!p-2 text-sm"
+                    />
+                  </label>
 
                   <label className="!my-0 w-28 text-xs">
                     Precio (COP)
