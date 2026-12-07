@@ -98,7 +98,7 @@ export function InstallPwaBanner() {
   return (
     <aside
       aria-label="Instalar Mercado Local"
-      className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-md items-center gap-2 rounded-2xl bg-emerald-950 p-2.5 text-white shadow-lg sm:gap-3 sm:px-3 [body:has(.cart-bar)_&]:bottom-[calc(max(1rem,env(safe-area-inset-bottom))+3.75rem)] [body:has(.cart-notice)_&]:hidden"
+      className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center gap-2 rounded-2xl bg-emerald-950 p-2.5 text-white shadow-lg sm:gap-3 sm:px-3 [body:has(.cart-bar)_&]:bottom-[calc(max(1rem,env(safe-area-inset-bottom))+var(--cart-bar-height,3.75rem)+0.5rem)] [body:has(.cart-notice)_&]:hidden"
     >
       {banner.kind === "ios" ? (
         <>

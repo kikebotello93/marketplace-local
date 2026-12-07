@@ -155,12 +155,27 @@ export function CartProvider({ children }: { children: ReactNode }) {
     </Context.Provider>
   );
 }
+function trackCartBarHeight(bar: HTMLAnchorElement | null) {
+  if (!bar) return;
+
+  const update = () => {
+    document.body.style.setProperty("--cart-bar-height", `${bar.getBoundingClientRect().height}px`);
+  };
+  update();
+  const observer = new ResizeObserver(update);
+  observer.observe(bar);
+  return () => {
+    observer.disconnect();
+    document.body.style.removeProperty("--cart-bar-height");
+  };
+}
+
 function CartBar({ count }: { count: number }) {
   const path = usePathname();
   if (!(path === "/" || path.startsWith("/store/") || path === "/profile"))
     return null;
   return (
-    <Link className="cart-bar" href="/cart">
+    <Link ref={trackCartBarHeight} className="cart-bar z-40!" href="/cart">
       <span>Ver carrito</span>
       <span>
         {count} {count === 1 ? "unidad" : "unidades"} →
