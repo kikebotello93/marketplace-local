@@ -3,6 +3,7 @@
 import { CircleCheck, MessageSquare, Plus, ShieldCheck, Store, Users } from "lucide-react";
 import { StatusBadge } from "@/components/status-badge";
 import { StoreIdentityEditor, type StoreIdentity } from "@/components/store-identity-editor";
+import { StoreOpenToggle } from "@/components/store-open-toggle";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -18,6 +19,7 @@ type StoreRow = StoreIdentity & {
   delivery_fee_cop: number;
   estimated_delivery_minutes: number;
   is_active: boolean;
+  is_open: boolean | null;
 };
 type UserRow = {
   id: string;
@@ -633,6 +635,7 @@ export default function AdminClient({
                       <button className="primary !w-auto">Guardar cambios</button>
                     </fieldset>
                   </form>
+                  <StoreOpenToggle store={s} />
                   <StoreIdentityEditor store={s} />
                 </div>
               )}

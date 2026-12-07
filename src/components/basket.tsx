@@ -26,7 +26,7 @@ type Listing = {
   stock_qty: number;
 };
 type Quote = {
-  store: { id: string; name: string; delivery_fee_cop: number } | null;
+  store: { id: string; name: string; delivery_fee_cop: number; is_open: boolean | null } | null;
   products: Listing[];
   methods: Payment[];
 };
@@ -57,7 +57,7 @@ export default function Basket({ buyer }: { buyer?: Buyer }) {
       const [shop, products, methods] = await Promise.all([
         db
           .from("stores")
-          .select("id,name,delivery_fee_cop")
+          .select("id,name,delivery_fee_cop,is_open")
           .eq("id", storeId)
           .eq("is_active", true)
           .maybeSingle(),
@@ -117,8 +117,10 @@ export default function Basket({ buyer }: { buyer?: Buyer }) {
     qty,
     p: quote.products.find((p) => p.id === id),
   }));
+  const closed = quote.store?.is_open === false;
   const invalid =
     !quote.store ||
+    closed ||
     rows.length > 100 ||
     rows.some(({ p, qty }) => !p || p.stock_qty < qty);
   const subtotal = rows.reduce(
@@ -150,6 +152,17 @@ export default function Basket({ buyer }: { buyer?: Buyer }) {
         address,
         method,
       ]);
+      const { data: shop, error: shopError } = await db.from("stores")
+        .select("is_open").eq("id", cart.storeId).eq("is_active", true).maybeSingle();
+      if (shopError || !shop) throw new Error("No pudimos verificar si la tienda está disponible.");
+      if (shop.is_open === false) {
+        setQuote((current) => current?.store?.id === cart.storeId
+          ? { ...current, store: { ...current.store, is_open: false } }
+          : current);
+        locked.current = false;
+        setBusy(false);
+        return;
+      }
       const { data: id, error } = await db.rpc("checkout", {
         p_store: cart.storeId,
         p_address: address,
@@ -211,7 +224,7 @@ export default function Basket({ buyer }: { buyer?: Buyer }) {
                 <span>{qty}</span>
                 <button
                   aria-label={"Sumar " + (p?.name ?? "producto")}
-                  disabled={!p || qty >= Math.min(999, p.stock_qty)}
+                  disabled={closed || !p || qty >= Math.min(999, p.stock_qty)}
                   onClick={() => change(cart.storeId, id, 1, p?.stock_qty ?? 0)}
                 >
                   <Plus size={16} aria-hidden />
@@ -238,7 +251,8 @@ export default function Basket({ buyer }: { buyer?: Buyer }) {
       </div>
       {invalid && (
         <p role="alert">
-          Ajusta el carrito según la disponibilidad de la tienda.
+          {closed ? "Esta tienda está cerrada en este momento y no recibe pedidos."
+            : "Ajusta el carrito según la disponibilidad de la tienda."}
         </p>
       )}
       {!buyer ? (

@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  ArrowUpRight, Bike, Candy, ChevronRight, CircleCheck, Clock3, Croissant, Grid2X2,
-  MapPin, MessageCircle, Plus, Search, ShoppingBasket, Store, Utensils, X, Zap,
+  ArrowUpRight, Beef, Bike, ChevronRight, CircleCheck, Clock3, Grid2X2,
+  MapPin, MessageCircle, Plus, Search, ShoppingBasket, Store, Wine, X, Zap,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -17,6 +17,7 @@ type DirectoryStore = {
   delivery_fee_cop: number;
   estimated_delivery_minutes: number;
   whatsapp_phone: string | null;
+  is_open: boolean | null;
   bannerUrl: string | null;
   logoUrl: string | null;
   products: { id: string; name: string; description: string | null; category: string | null }[];
@@ -33,23 +34,21 @@ export type FeaturedProduct = {
 };
 
 const largeCategories = [
-  { id: "comidas", label: "Comidas y Antojos", Icon: Utensils, colors: "border-amber-100 bg-amber-50/90 text-amber-950" },
+  { id: "carnicos", label: "Cárnicos", Icon: Beef, colors: "border-rose-100 bg-rose-50/80 text-rose-950" },
   { id: "rapida", label: "Entrega Rápida", Icon: Zap, colors: "border-emerald-100 bg-emerald-50 text-emerald-950" },
 ] as const;
 
 const smallCategories = [
   { id: "mercado", label: "Mercado", Icon: ShoppingBasket, colors: "bg-emerald-100 text-emerald-800" },
-  { id: "dulceria", label: "Dulcería", Icon: Candy, colors: "bg-rose-100 text-rose-800" },
-  { id: "panaderia", label: "Panadería", Icon: Croissant, colors: "bg-amber-100 text-amber-900" },
+  { id: "licoreria", label: "Licorería", Icon: Wine, colors: "bg-amber-100 text-amber-900" },
   { id: "todas", label: "Todas", Icon: Grid2X2, colors: "bg-stone-100 text-emerald-900" },
 ] as const;
 
 type Category = (typeof largeCategories | typeof smallCategories)[number]["id"];
 const categoryTerms = {
-  comidas: /\b(comidas?|antoj\w*|restaurante\w*|hamburgues\w*|pizza\w*|arepa\w*|empanada\w*|almuerzo\w*|sandwich\w*|pollo|chupeta\w*|postre\w*|dulce\w*|pasaboca\w*|snacks?|panaderia\w*)\b/,
-  mercado: /\b(mercados?|supermercado\w*|despensa\w*|abarrote\w*|fruta\w*|verdura\w*|hortaliza\w*|grano\w*)\b/,
-  dulceria: /\b(dulceria\w*|dulce\w*|chupeta\w*|golosina\w*|caramelo\w*|chocolate\w*|confiteria\w*)\b/,
-  panaderia: /\b(panaderia\w*|pan(?:es)?|croissant\w*|almojabana\w*|pandebono\w*|pasteleria\w*|hornead\w*|bizcocho\w*)\b/,
+  carnicos: /\b(?:carnic(?:os?|as?|erias?|er[oa]s?)?|carnes?|cortes?|cerdos?|res(?:es)?|pollos?|chorizos?|embutidos?|asados?)\b/,
+  mercado: /\b(?:(?:super)?mercados?|mini[ -]?super(?:es|mercados?)?|surtidor(?:es)?|despensas?|frutas?|verduras?|abarrotes?)\b/,
+  licoreria: /\b(?:licor(?:es|erias?)?|cervezas?|vinos?|whisk(?:y|ies|ys)|ron(?:es)?|aguardientes?|coctel(?:es)?|bebidas?)\b/,
 };
 
 function searchable(text: string) {
@@ -70,7 +69,8 @@ export function StoreDirectory({ stores, featured, loadFailed }: {
   const matchesCategory = (text: string) =>
     category === "todas" || category === "rapida" || categoryTerms[category].test(text);
   const results = stores.flatMap((store) => {
-    if (category === "rapida" && !(store.estimated_delivery_minutes > 0 && store.estimated_delivery_minutes <= 45)) return [];
+    if (category === "rapida" && !(Number.isFinite(store.estimated_delivery_minutes) &&
+      store.estimated_delivery_minutes >= 0 && store.estimated_delivery_minutes <= 45)) return [];
     const storeText = searchable(`${store.name} ${store.description ?? ""}`);
     const storeMatchesQuery = matchesQuery(storeText);
     const storeMatchesCategory = matchesCategory(storeText);
@@ -78,7 +78,7 @@ export function StoreDirectory({ stores, featured, loadFailed }: {
     const productMatches = terms.length || topicalCategory
       ? store.products.filter((p) => {
           const text = searchable(`${p.name} ${p.description ?? ""} ${p.category ?? ""}`);
-          const productMatchesCategory = topicalCategory && matchesCategory(text);
+          const productMatchesCategory = topicalCategory && matchesCategory(searchable(p.category ?? ""));
           return (terms.length > 0 && matchesQuery(text) && (storeMatchesCategory || productMatchesCategory))
             || (productMatchesCategory && storeMatchesQuery);
         })
@@ -87,9 +87,19 @@ export function StoreDirectory({ stores, featured, loadFailed }: {
       ? [{ store, productMatches }]
       : [];
   });
-  const featuredMatches = filtering ? featured.filter((product) => results.some(({ store, productMatches }) =>
-    store.id === product.storeId && (!productMatches.length || productMatches.some((match) => match.id === product.id)),
-  )) : featured;
+  const availableStores = new Map(results.filter(({ store }) => store.is_open !== false)
+    .map((result) => [result.store.id, result]));
+  const featuredMatches = featured.filter((product) => {
+    const result = availableStores.get(product.storeId);
+    if (!result) return false;
+    if (result.productMatches.some((match) => match.id === product.id)) return true;
+    const { store, productMatches } = result;
+    if (terms.length) return productMatches.length === 0;
+    if (category === "todas" || category === "rapida") return true;
+    const productCategory = searchable(store.products.find(({ id }) => id === product.id)?.category ?? "");
+    return matchesCategory(searchable(`${store.name} ${store.description ?? ""}`))
+      && !Object.values(categoryTerms).some((pattern) => pattern.test(productCategory));
+  }).slice(0, 8);
 
   function clearFilters() {
     setQuery("");
@@ -129,11 +139,12 @@ export function StoreDirectory({ stores, featured, loadFailed }: {
               className={`relative flex min-h-28 min-w-0 flex-col items-start justify-between gap-2 overflow-hidden rounded-2xl border p-3 text-left shadow-sm transition hover:shadow-md aria-pressed:ring-2 aria-pressed:ring-inset aria-pressed:ring-emerald-700 sm:min-h-32 sm:p-4 ${colors}`}>
               <Icon className="size-7 sm:size-9" aria-hidden />
               <span className="relative max-w-full text-sm leading-tight font-bold sm:text-lg">{label}</span>
+              {id === "carnicos" && <span className="text-xs font-medium text-rose-900">Cortes frescos y pollo</span>}
               {id === "rapida" && <span className="rounded-full bg-white px-2 py-0.5 text-[0.65rem] font-semibold text-emerald-900 sm:text-xs">30-45 min</span>}
             </button>
           ))}
         </div>
-        <div className="grid grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-3 gap-2.5">
           {smallCategories.map(({ id, label, Icon, colors }) => (
             <button key={id} type="button" aria-pressed={category === id} onClick={id === "todas" ? clearFilters : () => setCategory(id)}
               className="flex min-w-0 flex-col items-center gap-2 rounded-2xl border border-stone-100 bg-white px-0.5 py-3 text-center text-xs font-semibold text-stone-800 shadow-sm transition hover:border-emerald-300 aria-pressed:ring-2 aria-pressed:ring-inset aria-pressed:ring-emerald-700 sm:text-sm">
@@ -165,8 +176,9 @@ export function StoreDirectory({ stores, featured, loadFailed }: {
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {results.map(({ store: s, productMatches }) => {
               const phone = s.whatsapp_phone?.replace(/[\s()+.-]/g, "");
+              const closed = s.is_open === false;
               return (
-                <li key={s.id} className="market-card flex flex-col rounded-2xl transition-colors hover:border-emerald-400 focus-within:border-emerald-400">
+                <li key={s.id} className={`market-card flex flex-col rounded-2xl transition-colors hover:border-emerald-400 focus-within:border-emerald-400 ${closed ? "opacity-85" : ""}`}>
                   <Link href={`/store/${s.id}`} aria-label={`Ver catálogo de ${s.name}`}
                     className="group flex flex-1 cursor-pointer flex-col rounded-t-2xl focus-visible:!-outline-offset-4">
                     <div className="relative h-36 rounded-t-2xl bg-linear-to-br from-emerald-950 via-emerald-800 to-emerald-600">
@@ -180,7 +192,10 @@ export function StoreDirectory({ stores, featured, loadFailed }: {
                             className="z-10 object-contain" />
                         </div>
                       )}
-                      <span className="status-badge status-green absolute top-3 right-3 z-20"><CircleCheck size={14} aria-hidden /> Abierta</span>
+                      <span className={`status-badge absolute top-3 right-3 z-20 ${closed ? "status-amber" : "status-green"}`}>
+                        {closed ? <><Clock3 size={14} aria-hidden /> Cerrada · Fuera de horario</>
+                          : <><CircleCheck size={14} aria-hidden /> Abierta</>}
+                      </span>
                       <span className="absolute bottom-0 left-5 z-20 grid h-14 w-14 translate-y-1/3 place-items-center overflow-hidden rounded-2xl border-2 border-white bg-emerald-900 text-white shadow-md">
                         {s.logoUrl ? <Image src={s.logoUrl} alt="" fill unoptimized sizes="56px" className="object-cover" /> : <Store size={23} aria-hidden />}
                       </span>

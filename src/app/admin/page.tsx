@@ -38,7 +38,7 @@ export default async function SuperAdminPage() {
     await Promise.all([
       db
         .from("stores")
-        .select("id, slug, name, description, pickup_address, whatsapp_phone, delivery_fee_cop, estimated_delivery_minutes, is_active, logo_path, banner_path")
+        .select("id, slug, name, description, pickup_address, whatsapp_phone, delivery_fee_cop, estimated_delivery_minutes, is_active, is_open, logo_path, banner_path")
         .order("name"),
       db
         .from("profiles")

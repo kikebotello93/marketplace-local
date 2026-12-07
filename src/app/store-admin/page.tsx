@@ -40,13 +40,13 @@ export default async function StoreAdminPage() {
   if (profile.role === "super_admin") {
     const { data } = await db
       .from("stores")
-      .select("id, name, slug, is_active, logo_path, banner_path")
+      .select("id, name, slug, is_active, is_open, logo_path, banner_path")
       .order("name");
     stores = data ?? [];
   } else {
     const { data: memberships } = await db
       .from("store_admins")
-      .select("store_id, stores(id, name, slug, is_active, logo_path, banner_path)")
+      .select("store_id, stores(id, name, slug, is_active, is_open, logo_path, banner_path)")
       .eq("user_id", user.id);
 
     stores = (memberships ?? [])

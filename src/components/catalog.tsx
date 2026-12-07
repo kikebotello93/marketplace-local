@@ -19,10 +19,12 @@ function categoryIcon(category: string) {
 export default function Catalog({
   storeId,
   storeName,
+  isOpen,
   products,
 }: {
   storeId: string;
   storeName: string;
+  isOpen: boolean;
   products: Product[];
 }) {
   const { cart, change } = useCart();
@@ -226,12 +228,12 @@ export default function Catalog({
                       )}
                       <button
                         onClick={() => change(storeId, p.id, 1, p.stock_qty)}
-                        disabled={qty >= Math.min(p.stock_qty, 999)}
-                        aria-label={`Agregar ${p.name} al carrito`}
+                        disabled={!isOpen || qty >= Math.min(p.stock_qty, 999)}
+                        aria-label={isOpen ? `Agregar ${p.name} al carrito` : `Tienda cerrada: ${p.name}`}
                         className="flex min-h-11 items-center gap-1 rounded-full bg-emerald-900 px-3 text-sm font-semibold text-white enabled:hover:bg-emerald-700 disabled:bg-stone-200 disabled:text-stone-700"
                       >
                         <Plus size={16} />
-                        {p.stock_qty === 0 ? "Agotado" : "Agregar"}
+                        {!isOpen ? "Cerrada" : p.stock_qty === 0 ? "Agotado" : "Agregar"}
                       </button>
                     </div>
                   </div>

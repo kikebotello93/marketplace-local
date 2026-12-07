@@ -26,7 +26,7 @@ async function StoreDetail({ params }: StorePageProps) {
   const db = await createClient();
   const { data: store, error } = await db
     .from("stores")
-    .select("id,name,description,delivery_fee_cop,estimated_delivery_minutes,logo_path,banner_path")
+    .select("id,name,description,delivery_fee_cop,estimated_delivery_minutes,logo_path,banner_path,is_open")
     .eq("id", id)
     .eq("is_active", true)
     .maybeSingle();
@@ -67,6 +67,11 @@ async function StoreDetail({ params }: StorePageProps) {
           <span className="status-badge status-green"><Clock3 size={15} aria-hidden /> {store.estimated_delivery_minutes} min</span>
           <span className="status-badge status-amber"><Bike size={15} aria-hidden /> Envío {pesos(store.delivery_fee_cop)}</span>
         </div>
+        {store.is_open === false && (
+          <p className="status-badge status-amber !mt-4">
+            <Clock3 size={15} aria-hidden /> Esta tienda está cerrada en este momento y no recibe pedidos
+          </p>
+        )}
       </header>
       {products.error ? (
         <p role="alert">
@@ -77,6 +82,7 @@ async function StoreDetail({ params }: StorePageProps) {
           key={store.id}
           storeId={store.id}
           storeName={store.name}
+          isOpen={store.is_open !== false}
           products={products.data.map((p) => ({
             ...p,
             imageUrl: p.image_path

@@ -32,7 +32,7 @@ export default function Home() {
 async function Stores() {
   const db = await createClient();
   const { data, error } = await db.from("stores")
-    .select("id,name,description,delivery_fee_cop,estimated_delivery_minutes,whatsapp_phone,logo_path,banner_path,products(id,name,description,category,image_path)")
+    .select("id,name,description,delivery_fee_cop,estimated_delivery_minutes,whatsapp_phone,is_open,logo_path,banner_path,products(id,name,description,category,image_path)")
     .eq("is_active", true)
     .eq("products.is_active", true)
     .order("name")
@@ -50,32 +50,24 @@ async function Stores() {
     };
   });
 
-  const featured: FeaturedProduct[] = [];
-  const candidates = (data ?? []).flatMap((store) => store.products
-    .filter((product) => product.image_path)
-    .map((product) => ({ ...product, storeId: store.id, storeName: store.name })))
-    .slice(0, 8);
+  const { data: featuredStores } = await db.from("stores")
+    .select("id,name,products(id,name,price_cop,stock_qty,image_path)")
+    .eq("is_active", true)
+    .or("is_open.is.null,is_open.eq.true")
+    .eq("products.is_active", true)
+    .not("products.image_path", "is", null)
+    .gt("products.stock_qty", 0)
+    .order("name")
+    .order("name", { referencedTable: "products" })
+    .order("id", { referencedTable: "products" })
+    .limit(6, { referencedTable: "products" });
 
-  if (candidates.length) {
-    const { data: inventory } = await db.from("products")
-      .select("id,price_cop,stock_qty")
-      .in("id", candidates.map(({ id }) => id))
-      .eq("is_active", true);
-    const byId = new Map(inventory?.map((product) => [product.id, product]));
-    for (const candidate of candidates) {
-      const product = byId.get(candidate.id);
-      const imageUrl = publicUrl(candidate.image_path);
-      if (product && imageUrl) {
-        featured.push({
-          ...product,
-          imageUrl,
-          name: candidate.name,
-          storeId: candidate.storeId,
-          storeName: candidate.storeName,
-        });
-      }
-    }
-  }
+  const featured: FeaturedProduct[] = (featuredStores ?? []).flatMap((store) =>
+    store.products.flatMap(({ image_path, ...product }) => {
+      const imageUrl = publicUrl(image_path);
+      return imageUrl ? [{ ...product, imageUrl, storeId: store.id, storeName: store.name }] : [];
+    }),
+  );
 
   return <StoreDirectory stores={stores} featured={featured} loadFailed={!!error} />;
 }

@@ -2,6 +2,7 @@
 
 import { CircleCheck, ImagePlus, Package, Plus, Store, Trash2, Truck, Volume2, VolumeX } from "lucide-react";
 import { StoreIdentityEditor, type StoreIdentity } from "@/components/store-identity-editor";
+import { StoreOpenToggle } from "@/components/store-open-toggle";
 import { StatusBadge } from "@/components/status-badge";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -9,7 +10,7 @@ import { createClient } from "@/lib/supabase/client";
 import { pesos } from "@/lib/catalog";
 import { catalogImageAccept, catalogImageFormat } from "@/lib/catalog-image";
 
-export type StoreInfo = StoreIdentity & { name: string; slug: string; is_active: boolean };
+export type StoreInfo = StoreIdentity & { name: string; slug: string; is_active: boolean; is_open: boolean | null };
 type OrderItem = { id: string; product_name: string; quantity: number; unit_price_cop: number };
 type OrderRow = {
   id: string;
@@ -426,6 +427,8 @@ export default function StoreAdminClient({
             </select>
           )}
         </div>
+
+        {currentStore && <StoreOpenToggle key={currentStore.id} store={currentStore} />}
 
         <div className="mt-4 flex flex-wrap gap-3">
           <button
