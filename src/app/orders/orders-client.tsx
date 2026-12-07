@@ -5,6 +5,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { useLiveOrders } from "@/lib/supabase/use-live-orders";
 import { pesos } from "@/lib/catalog";
 
 type OrderItem = { id: string; product_name: string; quantity: number; unit_price_cop: number };
@@ -54,6 +55,7 @@ export default function OrdersClient({
 }) {
   const db = createClient();
   const router = useRouter();
+  useLiveOrders("orders", true);
   const [openFormOrderId, setOpenFormOrderId] = useState<string | null>(null);
   const [reason, setReason] = useState<string>("producto_faltante");
   const [description, setDescription] = useState("");

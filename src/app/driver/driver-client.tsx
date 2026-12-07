@@ -5,6 +5,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { useLiveOrders } from "@/lib/supabase/use-live-orders";
 import { pesos } from "@/lib/catalog";
 
 type DeliveryRow = {
@@ -30,6 +31,7 @@ export default function DriverClient({
 }) {
   const db = createClient();
   const router = useRouter();
+  useLiveOrders("driver");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [cashConfirmed, setCashConfirmed] = useState<Record<string, boolean>>({});

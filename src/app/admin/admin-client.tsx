@@ -5,6 +5,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { useLiveOrders } from "@/lib/supabase/use-live-orders";
 import { pesos } from "@/lib/catalog";
 
 type StoreRow = {
@@ -61,6 +62,7 @@ export default function AdminClient({
 }) {
   const db = createClient();
   const router = useRouter();
+  useLiveOrders("admin", true);
   const [tab, setTab] = useState<"tickets" | "users" | "stores">("tickets");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);

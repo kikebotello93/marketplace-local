@@ -1,8 +1,8 @@
 "use client";
 
-import { CircleCheck, Package, Plus, Store, Trash2, Truck } from "lucide-react";
+import { CircleCheck, Package, Plus, Store, Trash2, Truck, Volume2, VolumeX } from "lucide-react";
 import { StatusBadge } from "@/components/status-badge";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { pesos } from "@/lib/catalog";
@@ -59,6 +59,26 @@ function productImageUpload(storeId: string, photo: File) {
   return { path: `${storeId}/${Date.now()}-${baseName}.${extension}`, contentType };
 }
 
+function playNewOrderSound(audio: AudioContext | null) {
+  if (!audio || audio.state !== "running") return;
+
+  const start = audio.currentTime;
+  const tone = audio.createOscillator();
+  const volume = audio.createGain();
+  tone.frequency.setValueAtTime(660, start);
+  tone.frequency.setValueAtTime(880, start + 0.08);
+  volume.gain.setValueAtTime(0.001, start);
+  volume.gain.exponentialRampToValueAtTime(0.10, start + 0.02);
+  volume.gain.exponentialRampToValueAtTime(0.001, start + 0.22);
+  tone.connect(volume).connect(audio.destination);
+  tone.onended = () => {
+    tone.disconnect();
+    volume.disconnect();
+  };
+  tone.start(start);
+  tone.stop(start + 0.23);
+}
+
 export default function StoreAdminClient({
   stores,
   initialOrders,
@@ -76,6 +96,9 @@ export default function StoreAdminClient({
   const [tab, setTab] = useState<"orders" | "products">("orders");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [liveNoticeStore, setLiveNoticeStore] = useState<string | null>(null);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const audioRef = useRef<AudioContext | null>(null);
   const [selectedDrivers, setSelectedDrivers] = useState<Record<string, string>>({});
   const [productsState, setProductsState] = useState<ProductRow[]>(initialProducts);
   const [catalogOperation, setCatalogOperation] = useState<{
@@ -87,6 +110,65 @@ export default function StoreAdminClient({
   const storeOrders = initialOrders.filter((o) => o.store_id === selectedStore);
   const storeProducts = productsState.filter((p) => p.store_id === selectedStore);
   const availableDrivers = driversByStore[selectedStore] ?? [];
+
+  useEffect(() => {
+    let active = true;
+    let noticeTimer: number | undefined;
+    const filter = `store_id=eq.${selectedStore}`;
+
+    function updateOrders(isNewOrder: boolean) {
+      if (!active) return;
+      router.refresh();
+      setLiveNoticeStore(selectedStore);
+      window.clearTimeout(noticeTimer);
+      noticeTimer = window.setTimeout(() => setLiveNoticeStore(null), 4500);
+      if (isNewOrder) playNewOrderSound(audioRef.current);
+    }
+
+    const channel = db.channel(`store-orders:${selectedStore}:${crypto.randomUUID()}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "orders", filter }, () => updateOrders(true))
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "orders", filter }, () => updateOrders(false))
+      .subscribe((status) => {
+        if (active && status === "SUBSCRIBED") router.refresh();
+      });
+
+    return () => {
+      active = false;
+      window.clearTimeout(noticeTimer);
+      void db.removeChannel(channel);
+    };
+  }, [db, router, selectedStore]);
+
+  useEffect(() => {
+    return () => {
+      const audio = audioRef.current;
+      audioRef.current = null;
+      if (audio) void audio.close().catch(() => {});
+    };
+  }, []);
+
+  async function toggleOrderSound() {
+    const previous = audioRef.current;
+    if (previous) {
+      audioRef.current = null;
+      setSoundEnabled(false);
+      void previous.close().catch(() => {});
+      return;
+    }
+
+    let audio: AudioContext | undefined;
+    try {
+      audio = new AudioContext();
+      audioRef.current = audio;
+      await audio.resume();
+      if (audioRef.current === audio) setSoundEnabled(true);
+    } catch {
+      if (audio && audioRef.current !== audio) return;
+      audioRef.current = null;
+      if (audio) void audio.close().catch(() => {});
+      setFeedback({ type: "err", text: "Este navegador no pudo activar el sonido de pedidos." });
+    }
+  }
 
   async function handleAdvanceOrder(
     orderId: string,
@@ -307,7 +389,10 @@ export default function StoreAdminClient({
               aria-label="Seleccionar tienda"
               disabled={catalogOperation !== null}
               value={selectedStore}
-              onChange={(e) => setSelectedStore(e.target.value)}
+              onChange={(e) => {
+                setLiveNoticeStore(null);
+                setSelectedStore(e.target.value);
+              }}
               className="!w-auto"
             >
               {stores.map((s) => (
@@ -319,7 +404,7 @@ export default function StoreAdminClient({
           )}
         </div>
 
-        <div className="mt-4 flex gap-3">
+        <div className="mt-4 flex flex-wrap gap-3">
           <button
             type="button"
             onClick={() => setTab("orders")}
@@ -334,6 +419,19 @@ export default function StoreAdminClient({
           >
             <Package size={17} aria-hidden /> Catálogo y Stock ({storeProducts.length})
           </button>
+          <button type="button" className="secondary text-sm" aria-pressed={soundEnabled}
+            onClick={toggleOrderSound}>
+            {soundEnabled ? <Volume2 size={17} aria-hidden /> : <VolumeX size={17} aria-hidden />}
+            Sonido de pedidos
+          </button>
+        </div>
+
+        <div role="status">
+          {liveNoticeStore === selectedStore && (
+            <p className="status-badge status-green !mt-3">
+              <CircleCheck size={14} aria-hidden /> Pedido actualizado en vivo
+            </p>
+          )}
         </div>
 
         {feedback && (
