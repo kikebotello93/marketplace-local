@@ -82,7 +82,7 @@ export default async function StoreAdminPage() {
       .limit(50),
     db
       .from("products")
-      .select("id, store_id, name, category, price_cop, stock_qty, is_active")
+      .select("id, store_id, name, category, price_cop, stock_qty, is_active, image_path")
       .in("store_id", storeIds)
       .order("category")
       .order("name"),

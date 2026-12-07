@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { pesos } from "@/lib/catalog";
@@ -33,7 +33,29 @@ type ProductRow = {
   price_cop: number;
   stock_qty: number;
   is_active: boolean;
+  image_path: string | null;
 };
+const productImageTypes = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+} as const;
+const productImageAccept = ".jpg,.jpeg,.png,.webp";
+const productColumns = "id, store_id, name, category, price_cop, stock_qty, is_active, image_path";
+
+function productImageUpload(storeId: string, photo: File) {
+  const extensionStart = photo.name.lastIndexOf(".");
+  const extension = photo.name.slice(extensionStart + 1).toLowerCase();
+  const contentType = productImageTypes[extension as keyof typeof productImageTypes];
+  if (extensionStart < 0 || !Object.hasOwn(productImageTypes, extension) || (photo.type && photo.type !== contentType)) {
+    throw new Error("Selecciona una imagen JPG, PNG o WebP.");
+  }
+  const baseName = photo.name.slice(0, extensionStart)
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 100) || "foto";
+  return { path: `${storeId}/${Date.now()}-${baseName}.${extension}`, contentType };
+}
 
 export default function StoreAdminClient({
   stores,
@@ -54,6 +76,7 @@ export default function StoreAdminClient({
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [selectedDrivers, setSelectedDrivers] = useState<Record<string, string>>({});
   const [productsState, setProductsState] = useState<ProductRow[]>(initialProducts);
+  const [savingCatalogId, setSavingCatalogId] = useState<string | null>(null);
 
   const storeOrders = initialOrders.filter((o) => o.store_id === selectedStore);
   const storeProducts = productsState.filter((p) => p.store_id === selectedStore);
@@ -138,6 +161,76 @@ export default function StoreAdminClient({
     }
     setFeedback({ type: "ok", text: `Producto "${product.name}" actualizado.` });
     router.refresh();
+  }
+
+  async function handleCatalogSubmit(event: FormEvent<HTMLFormElement>, product?: ProductRow) {
+    event.preventDefault();
+    if (savingCatalogId) return;
+
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const value = (key: string) => String(fields.get(key) ?? "").trim();
+    const name = value("name");
+    const category = value("category");
+    const photo = fields.get("image");
+    const hasPhoto = photo instanceof File && photo.name !== "";
+    const storeId = product?.store_id ?? selectedStore;
+
+    setFeedback(null);
+    if ((!product && (!name || !category)) || (product && !hasPhoto)) {
+      setFeedback({
+        type: "err",
+        text: product ? "Selecciona una foto." : "Escribe el nombre y la categoría del producto.",
+      });
+      return;
+    }
+
+    setSavingCatalogId(product?.id ?? "new");
+    const bucket = db.storage.from("product-images");
+    try {
+      let imagePath: string | null = null;
+      if (hasPhoto) {
+        if (!photo.size) throw new Error("El archivo de imagen está vacío.");
+        const { path, contentType } = productImageUpload(storeId, photo);
+        imagePath = path;
+        const { error } = await bucket.upload(imagePath, photo, { contentType, upsert: false });
+        if (error) throw new Error(`No se pudo subir la foto. ${error.message}`);
+      }
+
+      const mutation = product
+        ? db.from("products").update({ image_path: imagePath }).eq("id", product.id).eq("store_id", storeId)
+        : db.from("products").insert({
+            store_id: storeId,
+            name,
+            description: value("description"),
+            category,
+            price_cop: Number(value("price_cop")),
+            stock_qty: Number(value("stock_qty")),
+            ...(imagePath ? { image_path: imagePath } : {}),
+          });
+      const { data, error } = await mutation.select(productColumns).maybeSingle();
+      if (error || !data) {
+        // Solo se elimina la subida si la respuesta confirma que no se guardó la fila.
+        const cleanup = imagePath && (!error || /^[0-9A-Z]{5}$/.test(error.code))
+          ? await bucket.remove([imagePath])
+          : null;
+        const warning = cleanup?.error ? " No se pudo retirar la foto recién subida." : "";
+        throw new Error(`${error?.message ?? "No se pudo guardar el producto."}${warning}`);
+      }
+
+      setProductsState((prev) => product
+        ? prev.map((item) => item.id === product.id ? { ...item, image_path: data.image_path } : item)
+        : [...prev, data].sort((a, b) =>
+          a.category.localeCompare(b.category, "es") || a.name.localeCompare(b.name, "es"),
+        ));
+      form.reset();
+      setFeedback({ type: "ok", text: product ? "Foto actualizada." : `Producto «${data.name}» creado.` });
+      router.refresh();
+    } catch (error) {
+      setFeedback({ type: "err", text: error instanceof Error ? error.message : "No se pudo guardar el catálogo." });
+    } finally {
+      setSavingCatalogId(null);
+    }
   }
 
   return (
@@ -359,6 +452,33 @@ export default function StoreAdminClient({
           </div>
         ) : (
           <div className="mt-6 space-y-3">
+            <details key={selectedStore} className="rounded-xl border border-stone-200 px-4">
+              <summary className="font-bold">+ Nuevo producto</summary>
+              <form onSubmit={handleCatalogSubmit}>
+                <fieldset disabled={savingCatalogId !== null}>
+                  <div className="grid gap-x-4 sm:grid-cols-2">
+                    <label>Nombre<input name="name" required /></label>
+                    <label>Categoría<input name="category" required /></label>
+                    <label>
+                      Precio (COP)
+                      <input name="price_cop" type="number" min={1} max={2147483647} required />
+                    </label>
+                    <label>
+                      Stock
+                      <input name="stock_qty" type="number" min={0} max={2147483647} defaultValue={0} required />
+                    </label>
+                  </div>
+                  <label>
+                    Descripción
+                    <textarea name="description" rows={2} className="rounded-xl border border-stone-400 p-3" />
+                  </label>
+                  <label>Foto (JPG, PNG o WebP)<input name="image" type="file" accept={productImageAccept} /></label>
+                  <button className="primary !w-auto">
+                    {savingCatalogId === "new" ? "Guardando..." : "Crear producto"}
+                  </button>
+                </fieldset>
+              </form>
+            </details>
             {storeProducts.map((prod) => {
               const isBusy = busyId === prod.id;
               return (
@@ -433,6 +553,25 @@ export default function StoreAdminClient({
                   >
                     {isBusy ? "Guardando..." : "Guardar"}
                   </button>
+                  <form className="w-full border-t border-stone-200" onSubmit={(event) => handleCatalogSubmit(event, prod)}>
+                    <fieldset disabled={savingCatalogId !== null}>
+                      <label>
+                        {prod.image_path ? "Cambiar foto" : "Subir foto"} (JPG, PNG o WebP)
+                        <input name="image" type="file" accept={productImageAccept} required />
+                      </label>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button className="secondary !py-2 text-sm">
+                          {savingCatalogId === prod.id ? "Subiendo..." : "Guardar foto"}
+                        </button>
+                        {prod.image_path && (
+                          <a className="text-link text-sm" target="_blank" rel="noreferrer"
+                            href={db.storage.from("product-images").getPublicUrl(prod.image_path).data.publicUrl}>
+                            Ver foto actual
+                          </a>
+                        )}
+                      </div>
+                    </fieldset>
+                  </form>
                 </div>
               );
             })}
