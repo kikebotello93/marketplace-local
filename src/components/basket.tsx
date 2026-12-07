@@ -1,4 +1,5 @@
 "use client";
+import { ArrowRight, CreditCard, Minus, Plus, Send, ShoppingBag, Trash2, TriangleAlert, User } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
 import { useCart } from "./cart-context";
@@ -94,9 +95,9 @@ export default function Basket({ buyer }: { buyer?: Buyer }) {
   if (!cart)
     return (
       <main className="panel">
-        <h1>Tu carrito está vacío</h1>
+        <h1 className="heading-icon"><ShoppingBag aria-hidden /> Tu carrito está vacío</h1>
         <Link className="primary" href="/">
-          Explorar tiendas
+          Explorar tiendas <ArrowRight size={17} aria-hidden />
         </Link>
       </main>
     );
@@ -178,7 +179,10 @@ export default function Basket({ buyer }: { buyer?: Buyer }) {
   }
   return (
     <main className="panel">
-      <h1>{buyer ? "Confirmar pedido" : "Tu carrito"}</h1>
+      <h1 className="heading-icon">
+        {buyer ? <CreditCard aria-hidden /> : <ShoppingBag aria-hidden />}
+        {buyer ? "Confirmar pedido" : "Tu carrito"}
+      </h1>
       <h2>{quote.store?.name ?? "Tienda no disponible"}</h2>
       <fieldset disabled={busy}>
         <ul>
@@ -192,7 +196,9 @@ export default function Basket({ buyer }: { buyer?: Buyer }) {
                     : "Retíralo para continuar."}
                 </p>
                 {p && qty > p.stock_qty && (
-                  <p role="alert">Disponibles: {p.stock_qty}</p>
+                  <span role="alert" className="status-badge status-amber">
+                    <TriangleAlert size={14} aria-hidden /> Disponibles: {p.stock_qty}
+                  </span>
                 )}
               </div>
               <div className="controls">
@@ -200,7 +206,7 @@ export default function Basket({ buyer }: { buyer?: Buyer }) {
                   aria-label={"Restar " + (p?.name ?? "producto")}
                   onClick={() => change(cart.storeId, id, -1, 0)}
                 >
-                  −
+                  <Minus size={16} aria-hidden />
                 </button>
                 <span>{qty}</span>
                 <button
@@ -208,13 +214,13 @@ export default function Basket({ buyer }: { buyer?: Buyer }) {
                   disabled={!p || qty >= Math.min(999, p.stock_qty)}
                   onClick={() => change(cart.storeId, id, 1, p?.stock_qty ?? 0)}
                 >
-                  +
+                  <Plus size={16} aria-hidden />
                 </button>
                 <button
                   className="text-link"
                   onClick={() => remove(cart.storeId, id)}
                 >
-                  Quitar
+                  <Trash2 size={15} aria-hidden className="mr-1 inline" /> Quitar
                 </button>
               </div>
             </li>
@@ -239,7 +245,7 @@ export default function Basket({ buyer }: { buyer?: Buyer }) {
         <>
           {!invalid && (
             <Link className="primary" href="/checkout">
-              Continuar al checkout
+              Continuar al checkout <ArrowRight size={17} aria-hidden />
             </Link>
           )}
           <Link className="text-link" href="/">
@@ -250,7 +256,7 @@ export default function Basket({ buyer }: { buyer?: Buyer }) {
         <p>Los pedidos requieren una cuenta de cliente.</p>
       ) : !buyer.complete || !buyer.addresses.length ? (
         <Link className="primary" href="/profile">
-          Completar contacto y dirección
+          <User size={17} aria-hidden /> Completar contacto y dirección
         </Link>
       ) : (
         <fieldset disabled={busy}>
@@ -297,7 +303,7 @@ export default function Basket({ buyer }: { buyer?: Buyer }) {
             }
             onClick={confirm}
           >
-            {busy ? "Guardando pedido…" : "Confirmar pedido"}
+            <Send size={17} aria-hidden /> {busy ? "Guardando pedido…" : "Confirmar pedido"}
           </button>
         </fieldset>
       )}

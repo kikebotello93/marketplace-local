@@ -1,5 +1,7 @@
 "use client";
 
+import { CircleCheck, MessageSquare, Plus, ShieldCheck, Store, Users } from "lucide-react";
+import { StatusBadge } from "@/components/status-badge";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -328,7 +330,7 @@ export default function AdminClient({
       <div className="panel !max-w-none">
         <div className="border-b border-stone-200 pb-4">
           <p className="muted uppercase tracking-wide text-xs">Consola Central</p>
-          <h1 className="!my-1">Super Administración</h1>
+          <h1 className="heading-icon !my-1"><ShieldCheck aria-hidden /> Super Administración</h1>
         </div>
 
         <div className="mt-4 flex flex-wrap gap-3">
@@ -337,21 +339,21 @@ export default function AdminClient({
             onClick={() => setTab("tickets")}
             className={tab === "tickets" ? "primary !my-0 !w-auto" : "secondary"}
           >
-            Reclamos ({initialTickets.length})
+            <MessageSquare size={17} aria-hidden /> Reclamos ({initialTickets.length})
           </button>
           <button
             type="button"
             onClick={() => setTab("users")}
             className={tab === "users" ? "primary !my-0 !w-auto" : "secondary"}
           >
-            Usuarios y Roles ({initialUsers.length})
+            <Users size={17} aria-hidden /> Usuarios y Roles ({initialUsers.length})
           </button>
           <button
             type="button"
             onClick={() => setTab("stores")}
             className={tab === "stores" ? "primary !my-0 !w-auto" : "secondary"}
           >
-            Tiendas ({initialStores.length})
+            <Store size={17} aria-hidden /> Tiendas ({initialStores.length})
           </button>
         </div>
 
@@ -380,7 +382,7 @@ export default function AdminClient({
                 return (
                   <article
                     key={t.id}
-                    className="rounded-2xl border border-stone-200 bg-stone-50/70 p-4"
+                    className="market-card p-4"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 pb-2">
                       <div>
@@ -391,9 +393,7 @@ export default function AdminClient({
                           Cliente: {orderInfo?.customer_name} · Motivo: <strong>{t.reason}</strong>
                         </p>
                       </div>
-                      <span className="rounded-full bg-emerald-900 px-2.5 py-0.5 text-xs font-semibold text-white uppercase">
-                        {t.status.replace("_", " ")}
-                      </span>
+                      <StatusBadge status={t.status} />
                     </div>
 
                     <p className="mt-3 text-sm">{t.description}</p>
@@ -456,7 +456,7 @@ export default function AdminClient({
                               onClick={() => handleResolveTicket(t)}
                               className="primary !my-0 !w-auto text-sm"
                             >
-                              Marcar como resuelto
+                              <CircleCheck size={16} aria-hidden /> Marcar como resuelto
                             </button>
                           </div>
                         </div>
@@ -589,6 +589,7 @@ export default function AdminClient({
               ))}
             </div>
             <button className="primary !w-auto" disabled={savingStore}>
+              <Plus size={17} aria-hidden />
               {savingStore ? "Guardando..." : unconfiguredStore ? "Guardar métodos de pago" : "Crear tienda"}
             </button>
           </form>

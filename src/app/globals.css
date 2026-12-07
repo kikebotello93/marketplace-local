@@ -1,9 +1,16 @@
 @import "tailwindcss";
 
 body {
-  background: #faf9f5;
-  color: #202b25;
-  font-family: Arial, sans-serif;
+  @apply bg-stone-50 text-stone-900 antialiased;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  padding-block: 7rem 6rem;
+}
+html {
+  scroll-padding-top: 7rem;
+}
+@media (min-width: 64rem) {
+  body { padding-top: 4.5rem; }
+  html { scroll-padding-top: 4.5rem; }
 }
 button:enabled {
   cursor: pointer;
@@ -13,33 +20,32 @@ button:enabled {
   outline-offset: 4px;
 }
 
-body {
-  padding-bottom: 6rem;
-}
-.main-nav,
-.panel {
-  margin-inline: auto;
-  padding: 1rem 1.25rem;
+.site-header {
+  @apply fixed inset-x-0 top-0 z-40 border-b border-stone-200 bg-stone-50/90 shadow-sm backdrop-blur-md;
 }
 .main-nav {
-  max-width: 64rem;
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-  color: #14583f;
-  font-weight: 650;
+  @apply mx-auto flex max-w-6xl flex-col gap-1 px-4 py-2 text-emerald-900 lg:flex-row lg:items-center lg:justify-between lg:gap-4;
 }
-.main-nav a:first-child {
-  margin-right: auto;
+.nav-brand {
+  @apply inline-flex min-h-10 items-center gap-2 self-start whitespace-nowrap font-bold tracking-tight lg:self-auto;
+}
+.nav-links {
+  @apply flex gap-1 overflow-x-auto p-1;
+}
+.nav-links a {
+  @apply inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold transition-colors hover:bg-emerald-100;
+}
+.nav-links a:focus-visible {
+  outline-offset: 0;
 }
 .panel {
+  @apply mx-auto border border-stone-200 bg-white px-5 py-4 shadow-sm;
   max-width: 38rem;
   margin-block: 1rem;
-  background: white;
-  border: 1px solid #e4e3db;
-  border-radius: 1.25rem;
+  border-radius: 1.5rem;
 }
 .panel h1 {
+  @apply text-emerald-950;
   font-size: clamp(1.65rem, 4vw, 2.3rem);
   font-weight: 750;
   letter-spacing: -0.035em;
@@ -79,14 +85,19 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.5rem;
   border-radius: 0.8rem;
   padding: 0.8rem 1rem;
   font-weight: 700;
 }
 .primary,
 .cart-bar {
-  background: #075537;
+  @apply bg-emerald-900 shadow-sm transition-colors;
   color: white;
+}
+.primary:not(:disabled):hover,
+.cart-bar:hover {
+  @apply bg-emerald-700;
 }
 .primary {
   display: flex;
@@ -94,8 +105,10 @@ body {
   margin-block: 0.8rem;
 }
 .secondary {
-  border: 1px solid #176348;
-  color: #16593e;
+  @apply border border-emerald-800/30 bg-white text-emerald-900 transition-colors;
+}
+.secondary:not(:disabled):hover {
+  @apply border-emerald-700 bg-emerald-50;
 }
 .text-link {
   display: inline-block;
@@ -150,6 +163,7 @@ body {
   align-items: center;
 }
 .controls button {
+  @apply inline-flex items-center justify-center;
   min-width: 2.5rem;
   min-height: 2.5rem;
   background: #f1f5ee;
@@ -160,10 +174,29 @@ body {
   font-weight: 700;
 }
 .pay-info {
-  background: #eef6ed;
+  @apply border border-amber-200 bg-amber-50 text-amber-950;
   border-radius: 0.8rem;
   padding: 0.5rem 1rem;
   margin-top: 1rem;
+}
+.market-card {
+  @apply rounded-2xl border border-stone-200 bg-white shadow-sm;
+}
+.market-hero {
+  @apply rounded-3xl bg-linear-to-br from-emerald-950 via-emerald-900 to-emerald-800 text-white shadow-sm;
+}
+.status-badge {
+  @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 align-middle text-xs font-semibold;
+}
+.status-amber { @apply border-amber-200 bg-amber-50 text-amber-900; }
+.status-blue { @apply border-blue-200 bg-blue-50 text-blue-900; }
+.status-green { @apply border-emerald-200 bg-emerald-50 text-emerald-900; }
+.status-red { @apply border-red-200 bg-red-50 text-red-900; }
+.status-neutral { @apply border-stone-200 bg-stone-100 text-stone-800; }
+.heading-icon { @apply flex items-center gap-2.5; }
+.heading-icon > svg { @apply size-6 shrink-0 text-emerald-700; }
+.panel [role="alert"]:not(:empty) {
+  @apply rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-amber-950;
 }
 .muted {
   color: #536156;

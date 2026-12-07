@@ -1,5 +1,7 @@
 "use client";
 
+import { MessageCircle, Send } from "lucide-react";
+import { StatusBadge } from "@/components/status-badge";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -176,17 +178,17 @@ export default function OrdersClient({
         return (
           <article
             key={order.id}
-            className="rounded-2xl border border-stone-200 bg-stone-50/70 p-4"
+            className="market-card p-4"
           >
             <div className="flex flex-wrap items-start justify-between gap-2 border-b border-stone-200 pb-3">
               <div>
-                <span className="font-bold text-lg">Pedido #{order.order_number}</span>
-                <span className="ml-2 rounded-full bg-emerald-900 px-2.5 py-0.5 text-xs font-semibold text-white uppercase">
-                  {order.status.replace("_", " ")}
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold text-lg">Pedido #{order.order_number}</span>
+                  <StatusBadge status={order.status} />
+                </div>
                 <p className="muted text-xs mt-1">
                   Tienda: <strong>{order.store_name}</strong> · Pago:{" "}
-                  <strong>{order.payment_status.replace("_", " ")}</strong>
+                  <StatusBadge status={order.payment_status} />
                 </p>
               </div>
               <div className="text-right">
@@ -199,7 +201,7 @@ export default function OrdersClient({
                   rel="noreferrer"
                   className="text-link !p-0 text-xs"
                 >
-                  Escribir a la tienda por WhatsApp
+                  <MessageCircle size={15} aria-hidden className="mr-1 inline" /> Escribir a la tienda por WhatsApp
                 </a>
               </div>
             </div>
@@ -222,9 +224,7 @@ export default function OrdersClient({
                   <div key={t.id} className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-sm">
                     <div className="flex items-center justify-between gap-2">
                       <strong>{REASON_LABELS[t.reason] ?? t.reason}</strong>
-                      <span className="rounded-full bg-amber-900 px-2 py-0.5 text-xs font-semibold text-white uppercase">
-                        {t.status.replace("_", " ")}
-                      </span>
+                      <StatusBadge status={t.status} />
                     </div>
                     <p className="mt-1 text-stone-700">{t.description}</p>
 
@@ -301,6 +301,7 @@ export default function OrdersClient({
 
                   <div className="flex gap-2">
                     <button type="submit" disabled={busy} className="primary !my-0 !w-auto text-sm">
+                      <Send size={16} aria-hidden />
                       {busy ? "Enviando..." : "Enviar reclamo"}
                     </button>
                     <button

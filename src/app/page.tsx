@@ -1,20 +1,18 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Bike, Clock3, Store } from "lucide-react";
+import { ArrowUpRight, Bike, CircleCheck, Clock3, MessageCircle, Store } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { pesos } from "@/lib/catalog";
 
 export default function Home() {
   return (
     <main className="mx-auto max-w-5xl px-5 py-8 sm:py-14">
-      <header className="mb-8 rounded-3xl bg-emerald-950 p-7 text-white sm:p-12">
-        <div className="flex items-center gap-2 font-bold">
-          <Store /> Mercado Local
-        </div>
-        <h1 className="mt-8 text-4xl font-bold tracking-tight sm:text-6xl">
+      <header className="market-hero relative mb-8 overflow-hidden p-7 sm:p-12">
+        <Store aria-hidden className="pointer-events-none absolute -right-7 -bottom-14 size-56 rotate-[-12deg] text-white/10 sm:right-4 sm:size-72" />
+        <h1 className="relative max-w-xl text-4xl font-bold tracking-tight sm:text-6xl">
           Tiendas de tu barrio
         </h1>
-        <p className="mt-3 text-emerald-100">
+        <p className="relative mt-4 max-w-md text-emerald-100 sm:text-lg">
           Elige una tienda para ver su catálogo y pedir a domicilio.
         </p>
       </header>
@@ -29,7 +27,7 @@ async function StoreList() {
   const db = await createClient();
   const { data, error } = await db
     .from("stores")
-    .select("id,name,description,delivery_fee_cop,estimated_delivery_minutes")
+    .select("id,name,description,delivery_fee_cop,estimated_delivery_minutes,whatsapp_phone")
     .eq("is_active", true)
     .order("name");
   return error ? (
@@ -40,26 +38,36 @@ async function StoreList() {
     <p>Aún no hay tiendas activas.</p>
   ) : (
     <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {data.map((s) => (
-        <li key={s.id}>
-          <Link
-            href={`/store/${s.id}`}
-            className="block h-full rounded-2xl border border-stone-200 bg-white p-5 hover:border-emerald-600"
-          >
-            <ArrowUpRight aria-hidden className="ml-auto text-emerald-700" />
-            <h2 className="mt-3 text-xl font-bold">{s.name}</h2>
-            <p className="my-2 text-stone-600">{s.description}</p>
-            <div className="mt-5 flex flex-wrap gap-4 text-sm">
-              <span className="flex items-center gap-1">
-                <Clock3 size={16} /> {s.estimated_delivery_minutes} min
+      {data.map((s) => {
+        const phone = s.whatsapp_phone?.replace(/[\s()+.-]/g, "");
+        return (
+          <li key={s.id} className="market-card flex flex-col p-5 transition-colors hover:border-emerald-400">
+            <div className="flex items-start justify-between gap-2">
+              <span className="grid size-11 place-items-center rounded-xl bg-emerald-100 text-emerald-900">
+                <Store size={22} aria-hidden />
               </span>
-              <span className="flex items-center gap-1">
-                <Bike size={16} /> Envío {pesos(s.delivery_fee_cop)}
-              </span>
+              <span className="status-badge status-green"><CircleCheck size={14} aria-hidden /> Abierta</span>
             </div>
-          </Link>
-        </li>
-      ))}
+            <h2 className="mt-4 text-xl font-bold tracking-tight text-emerald-950">{s.name}</h2>
+            <p className="mt-1 mb-4 text-sm leading-relaxed text-stone-600">{s.description}</p>
+            <div className="mt-auto flex flex-wrap gap-2">
+              <span className="status-badge status-neutral"><Clock3 size={15} aria-hidden /> {s.estimated_delivery_minutes} min</span>
+              <span className="status-badge status-amber"><Bike size={15} aria-hidden /> Envío {pesos(s.delivery_fee_cop)}</span>
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2 border-t border-stone-100 pt-4">
+              <Link href={`/store/${s.id}`} className="primary !my-0 !w-auto !px-3 !py-2 text-sm" aria-label={`Ver catálogo de ${s.name}`}>
+                Ver catálogo <ArrowUpRight size={16} aria-hidden />
+              </Link>
+              {phone && /^[1-9]\d{6,14}$/.test(phone) && (
+                <a href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer"
+                  className="secondary !px-3 !py-2 text-sm" aria-label={`WhatsApp de ${s.name}`}>
+                  <MessageCircle size={16} aria-hidden /> WhatsApp
+                </a>
+              )}
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
 }

@@ -1,3 +1,4 @@
+import { Package } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -35,7 +36,7 @@ export default async function OrdersPage() {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 pb-4">
           <div>
             <p className="muted uppercase tracking-wide text-xs">Historial y Soporte</p>
-            <h1 className="!my-1">Mis pedidos y reclamos</h1>
+            <h1 className="heading-icon !my-1"><Package aria-hidden /> Mis pedidos y reclamos</h1>
           </div>
           <Link href="/profile" className="secondary text-sm">
             Volver a mi perfil

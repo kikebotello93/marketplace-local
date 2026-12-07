@@ -1,5 +1,7 @@
 "use client";
 
+import { CircleCheck, Circle, Truck } from "lucide-react";
+import { StatusBadge } from "@/components/status-badge";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -89,7 +91,7 @@ export default function DriverClient({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 pb-4">
         <div>
           <p className="muted uppercase tracking-wide text-xs">Panel de Reparto</p>
-          <h1 className="!my-1">{driverName}</h1>
+          <h1 className="heading-icon !my-1"><Truck aria-hidden /> {driverName}</h1>
         </div>
 
         {driverRecord ? (
@@ -99,7 +101,8 @@ export default function DriverClient({
             onClick={toggleAvailability}
             className={driverRecord.is_available ? "primary !my-0 !w-auto text-sm" : "secondary text-sm"}
           >
-            {driverRecord.is_available ? "🟢 Disponible" : "⚪ No disponible"}
+            <Circle size={13} aria-hidden className={driverRecord.is_available ? "fill-emerald-300 text-emerald-300" : ""} />
+            {driverRecord.is_available ? "Disponible" : "No disponible"}
           </button>
         ) : (
           <span className="muted text-xs">Sin registro en tabla drivers</span>
@@ -135,13 +138,11 @@ export default function DriverClient({
             return (
               <article
                 key={item.order_id}
-                className="rounded-2xl border border-stone-200 bg-stone-50/70 p-4"
+                className="market-card p-4"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold text-lg">Pedido #{item.order_number}</span>
-                  <span className="rounded-full bg-emerald-900 px-2.5 py-0.5 text-xs font-semibold text-white uppercase">
-                    {item.status.replace("_", " ")}
-                  </span>
+                  <StatusBadge status={item.status} />
                 </div>
 
                 <div className="mt-3 space-y-1 text-sm">
@@ -201,6 +202,7 @@ export default function DriverClient({
                       onClick={() => handleDeliver(item)}
                       className="primary !my-0"
                     >
+                      <CircleCheck size={17} aria-hidden />
                       {isBusy ? "Registrando..." : "Marcar como entregado"}
                     </button>
                   ) : (

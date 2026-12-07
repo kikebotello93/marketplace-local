@@ -1,5 +1,7 @@
 "use client";
 
+import { CircleCheck, Package, Plus, Store, Trash2, Truck } from "lucide-react";
+import { StatusBadge } from "@/components/status-badge";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -76,8 +78,12 @@ export default function StoreAdminClient({
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [selectedDrivers, setSelectedDrivers] = useState<Record<string, string>>({});
   const [productsState, setProductsState] = useState<ProductRow[]>(initialProducts);
-  const [savingCatalogId, setSavingCatalogId] = useState<string | null>(null);
+  const [catalogOperation, setCatalogOperation] = useState<{
+    kind: "create" | "photo" | "save" | "delete";
+    productId?: string;
+  } | null>(null);
 
+  const storeName = stores.find((store) => store.id === selectedStore)?.name;
   const storeOrders = initialOrders.filter((o) => o.store_id === selectedStore);
   const storeProducts = productsState.filter((p) => p.store_id === selectedStore);
   const availableDrivers = driversByStore[selectedStore] ?? [];
@@ -143,7 +149,8 @@ export default function StoreAdminClient({
   }
 
   async function handleSaveProduct(product: ProductRow) {
-    setBusyId(product.id);
+    if (catalogOperation) return;
+    setCatalogOperation({ kind: "save", productId: product.id });
     setFeedback(null);
     const { error } = await db
       .from("products")
@@ -153,7 +160,7 @@ export default function StoreAdminClient({
         is_active: product.is_active,
       })
       .eq("id", product.id);
-    setBusyId(null);
+    setCatalogOperation(null);
 
     if (error) {
       setFeedback({ type: "err", text: error.message });
@@ -163,9 +170,62 @@ export default function StoreAdminClient({
     router.refresh();
   }
 
+  async function handleDeleteProduct(product: ProductRow) {
+    if (catalogOperation) return;
+    const confirmed = window.confirm(
+      `¿Eliminar «${product.name}»? Si Supabase impide el borrado por permisos o pedidos asociados, se desactivará y el stock quedará en cero.`,
+    );
+    if (!confirmed) return;
+
+    setCatalogOperation({ kind: "delete", productId: product.id });
+    setFeedback(null);
+    try {
+      const { data: deleted, error: deleteError } = await db
+        .from("products")
+        .delete()
+        .eq("id", product.id)
+        .eq("store_id", product.store_id)
+        .select("id")
+        .maybeSingle();
+
+      if (deleted) {
+        setProductsState((prev) => prev.filter((item) => item.id !== deleted.id));
+        setFeedback({ type: "ok", text: `Producto «${product.name}» eliminado.` });
+      } else {
+        // Una política RLS de DELETE también puede ocultar la fila sin devolver error.
+        if (deleteError && deleteError.code !== "23503" && deleteError.code !== "42501") {
+          throw new Error(`No se pudo eliminar el producto. ${deleteError.message}`);
+        }
+
+        const { data: retired, error: updateError } = await db
+          .from("products")
+          .update({ is_active: false, stock_qty: 0 })
+          .eq("id", product.id)
+          .eq("store_id", product.store_id)
+          .select("id, is_active, stock_qty")
+          .maybeSingle();
+        if (updateError || !retired) {
+          throw new Error(updateError
+            ? `No se pudo retirar el producto. ${updateError.message}`
+            : "No se pudo retirar el producto. Es posible que ya no exista o que no tengas permiso para actualizarlo.");
+        }
+
+        setProductsState((prev) => prev.map((item) => item.id === retired.id
+          ? { ...item, is_active: retired.is_active, stock_qty: retired.stock_qty }
+          : item));
+        setFeedback({ type: "ok", text: `Producto «${product.name}» retirado del catálogo. El historial de ventas se conserva.` });
+      }
+      router.refresh();
+    } catch (error) {
+      setFeedback({ type: "err", text: error instanceof Error ? error.message : "No se pudo eliminar el producto." });
+    } finally {
+      setCatalogOperation(null);
+    }
+  }
+
   async function handleCatalogSubmit(event: FormEvent<HTMLFormElement>, product?: ProductRow) {
     event.preventDefault();
-    if (savingCatalogId) return;
+    if (catalogOperation) return;
 
     const form = event.currentTarget;
     const fields = new FormData(form);
@@ -185,7 +245,7 @@ export default function StoreAdminClient({
       return;
     }
 
-    setSavingCatalogId(product?.id ?? "new");
+    setCatalogOperation(product ? { kind: "photo", productId: product.id } : { kind: "create" });
     const bucket = db.storage.from("product-images");
     try {
       let imagePath: string | null = null;
@@ -229,7 +289,7 @@ export default function StoreAdminClient({
     } catch (error) {
       setFeedback({ type: "err", text: error instanceof Error ? error.message : "No se pudo guardar el catálogo." });
     } finally {
-      setSavingCatalogId(null);
+      setCatalogOperation(null);
     }
   }
 
@@ -239,12 +299,13 @@ export default function StoreAdminClient({
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200 pb-4">
           <div>
             <p className="muted uppercase tracking-wide text-xs">Panel Operativo de Tienda</p>
-            <h1 className="!my-1">{stores.find((s) => s.id === selectedStore)?.name}</h1>
+            <h1 className="heading-icon !my-1"><Store aria-hidden /> {storeName}</h1>
           </div>
 
           {stores.length > 1 && (
             <select
               aria-label="Seleccionar tienda"
+              disabled={catalogOperation !== null}
               value={selectedStore}
               onChange={(e) => setSelectedStore(e.target.value)}
               className="!w-auto"
@@ -264,14 +325,14 @@ export default function StoreAdminClient({
             onClick={() => setTab("orders")}
             className={tab === "orders" ? "primary !my-0 !w-auto" : "secondary"}
           >
-            Pedidos ({storeOrders.length})
+            <Truck size={17} aria-hidden /> Pedidos ({storeOrders.length})
           </button>
           <button
             type="button"
             onClick={() => setTab("products")}
             className={tab === "products" ? "primary !my-0 !w-auto" : "secondary"}
           >
-            Catálogo y Stock ({storeProducts.length})
+            <Package size={17} aria-hidden /> Catálogo y Stock ({storeProducts.length})
           </button>
         </div>
 
@@ -299,14 +360,14 @@ export default function StoreAdminClient({
                 return (
                   <article
                     key={order.id}
-                    className="rounded-2xl border border-stone-200 bg-stone-50/70 p-4"
+                    className="market-card p-4"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2 border-b border-stone-200 pb-3">
                       <div>
-                        <span className="font-bold text-lg">Pedido #{order.order_number}</span>
-                        <span className="ml-2 rounded-full bg-emerald-900 px-2.5 py-0.5 text-xs font-semibold text-white uppercase">
-                          {order.status.replace("_", " ")}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-lg">Pedido #{order.order_number}</span>
+                          <StatusBadge status={order.status} />
+                        </div>
                         <p className="muted text-xs mt-1">
                           Cliente: <strong>{order.customer_name}</strong> · Tel:{" "}
                           <a
@@ -332,7 +393,7 @@ export default function StoreAdminClient({
                           Método: <strong>{order.payment_method}</strong>
                         </p>
                         <p className="muted text-xs">
-                          Pago: <strong>{order.payment_status.replace("_", " ")}</strong>
+                          Pago: <StatusBadge status={order.payment_status} />
                         </p>
                       </div>
                     </div>
@@ -359,7 +420,7 @@ export default function StoreAdminClient({
                               onClick={() => handleAdvanceOrder(order.id, "preparando", false)}
                               className="primary !my-0 !w-auto text-sm"
                             >
-                              Aceptar y preparar (Contraentrega)
+                              <Package size={16} aria-hidden /> Aceptar y preparar (Contraentrega)
                             </button>
                           ) : (
                             <button
@@ -368,7 +429,7 @@ export default function StoreAdminClient({
                               onClick={() => handleAdvanceOrder(order.id, "preparando", true)}
                               className="primary !my-0 !w-auto text-sm"
                             >
-                              Confirmar abono y preparar
+                              <CircleCheck size={16} aria-hidden /> Confirmar abono y preparar
                             </button>
                           )}
                         </>
@@ -413,7 +474,7 @@ export default function StoreAdminClient({
                           className="primary !my-0 !w-auto text-sm"
                           title={!order.driver_id ? "Asigna primero un domiciliario" : ""}
                         >
-                          Despachar (En camino)
+                          <Truck size={16} aria-hidden /> Despachar (En camino)
                         </button>
                       )}
 
@@ -452,10 +513,13 @@ export default function StoreAdminClient({
           </div>
         ) : (
           <div className="mt-6 space-y-3">
-            <details key={selectedStore} className="rounded-xl border border-stone-200 px-4">
-              <summary className="font-bold">+ Nuevo producto</summary>
-              <form onSubmit={handleCatalogSubmit}>
-                <fieldset disabled={savingCatalogId !== null}>
+            <section className="market-card !border-emerald-200 p-4 sm:p-5" aria-labelledby="new-product-heading">
+              <h2 id="new-product-heading" className="heading-icon !mt-0 text-emerald-950">
+                <Plus aria-hidden /> Nuevo producto
+              </h2>
+              <p className="muted">Agregar a {storeName}</p>
+              <form key={selectedStore} onSubmit={handleCatalogSubmit}>
+                <fieldset disabled={catalogOperation !== null}>
                   <div className="grid gap-x-4 sm:grid-cols-2">
                     <label>Nombre<input name="name" required /></label>
                     <label>Categoría<input name="category" required /></label>
@@ -474,13 +538,13 @@ export default function StoreAdminClient({
                   </label>
                   <label>Foto (JPG, PNG o WebP)<input name="image" type="file" accept={productImageAccept} /></label>
                   <button className="primary !w-auto">
-                    {savingCatalogId === "new" ? "Guardando..." : "Crear producto"}
+                    <Plus size={16} aria-hidden /> {catalogOperation?.kind === "create" ? "Guardando..." : "Crear producto"}
                   </button>
                 </fieldset>
               </form>
-            </details>
+            </section>
             {storeProducts.map((prod) => {
-              const isBusy = busyId === prod.id;
+              const rowOperation = catalogOperation?.productId === prod.id ? catalogOperation.kind : null;
               return (
                 <div
                   key={prod.id}
@@ -496,6 +560,7 @@ export default function StoreAdminClient({
                     <input
                       type="number"
                       min={1}
+                      disabled={catalogOperation !== null}
                       value={prod.price_cop}
                       onChange={(e) =>
                         setProductsState((prev) =>
@@ -515,6 +580,7 @@ export default function StoreAdminClient({
                     <input
                       type="number"
                       min={0}
+                      disabled={catalogOperation !== null}
                       value={prod.stock_qty}
                       onChange={(e) =>
                         setProductsState((prev) =>
@@ -532,6 +598,7 @@ export default function StoreAdminClient({
                   <label className="!my-0 !flex items-center gap-2 text-sm">
                     <input
                       type="checkbox"
+                      disabled={catalogOperation !== null}
                       checked={prod.is_active}
                       onChange={(e) =>
                         setProductsState((prev) =>
@@ -545,23 +612,35 @@ export default function StoreAdminClient({
                     Activo
                   </label>
 
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => handleSaveProduct(prod)}
-                    className="secondary !py-2 text-sm"
-                  >
-                    {isBusy ? "Guardando..." : "Guardar"}
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={catalogOperation !== null}
+                      onClick={() => handleSaveProduct(prod)}
+                      className="secondary !py-2 text-sm"
+                    >
+                      {rowOperation === "save" ? "Guardando..." : "Guardar"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={catalogOperation !== null}
+                      onClick={() => handleDeleteProduct(prod)}
+                      aria-label={`Eliminar ${prod.name}`}
+                      className="secondary !border-red-200 !py-2 !text-red-800 text-sm enabled:hover:!bg-red-50"
+                    >
+                      <Trash2 size={16} aria-hidden />
+                      {rowOperation === "delete" ? "Eliminando..." : "Eliminar"}
+                    </button>
+                  </div>
                   <form className="w-full border-t border-stone-200" onSubmit={(event) => handleCatalogSubmit(event, prod)}>
-                    <fieldset disabled={savingCatalogId !== null}>
+                    <fieldset disabled={catalogOperation !== null}>
                       <label>
                         {prod.image_path ? "Cambiar foto" : "Subir foto"} (JPG, PNG o WebP)
                         <input name="image" type="file" accept={productImageAccept} required />
                       </label>
                       <div className="flex flex-wrap items-center gap-2">
                         <button className="secondary !py-2 text-sm">
-                          {savingCatalogId === prod.id ? "Subiendo..." : "Guardar foto"}
+                          {rowOperation === "photo" ? "Subiendo..." : "Guardar foto"}
                         </button>
                         {prod.image_path && (
                           <a className="text-link text-sm" target="_blank" rel="noreferrer"

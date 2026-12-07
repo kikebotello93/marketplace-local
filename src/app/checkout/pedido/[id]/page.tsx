@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { MessageCircle, PackageCheck } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCustomerSession } from "@/lib/account";
@@ -63,7 +64,7 @@ async function Receipt({ params }: Props) {
     encodeURIComponent(message);
   return (
     <main className="panel">
-      <h1>Pedido #{o.order_number}</h1>
+      <h1 className="heading-icon"><PackageCheck aria-hidden /> Pedido #{o.order_number}</h1>
       <p>Guardado en {o.store_name}</p>
       <p className="muted">ID: {o.id}</p>
       <ul>
@@ -112,7 +113,7 @@ async function Receipt({ params }: Props) {
         target="_blank"
         rel="noopener noreferrer"
       >
-        Abrir pedido en WhatsApp
+        <MessageCircle size={17} aria-hidden /> Abrir pedido en WhatsApp
       </a>
       <p className="muted">
         WhatsApp abrirá el resumen listo para enviarlo a la tienda.

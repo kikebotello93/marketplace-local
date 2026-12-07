@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Bike, Clock3, Store } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { pesos } from "@/lib/catalog";
 import Catalog from "@/components/catalog";
@@ -45,13 +45,16 @@ async function StoreDetail({ params }: StorePageProps) {
     .order("name");
   return (
     <>
-      <header className="my-6 rounded-3xl bg-emerald-950 p-7 text-white">
-        <h1 className="text-3xl font-bold sm:text-5xl">{store.name}</h1>
-        <p className="my-3">{store.description}</p>
-        <p className="text-sm text-emerald-100">
-          {store.estimated_delivery_minutes} min · Envío{" "}
-          {pesos(store.delivery_fee_cop)}
-        </p>
+      <header className="market-hero my-6 p-7 sm:p-9">
+        <h1 className="flex items-center gap-3 text-3xl font-bold tracking-tight sm:text-5xl">
+          <Store className="size-7 shrink-0 text-emerald-200 sm:size-9" aria-hidden />
+          {store.name}
+        </h1>
+        <p className="my-3 text-emerald-100">{store.description}</p>
+        <div className="flex flex-wrap gap-2">
+          <span className="status-badge status-green"><Clock3 size={15} aria-hidden /> {store.estimated_delivery_minutes} min</span>
+          <span className="status-badge status-amber"><Bike size={15} aria-hidden /> Envío {pesos(store.delivery_fee_cop)}</span>
+        </div>
       </header>
       {products.error ? (
         <p role="alert">
